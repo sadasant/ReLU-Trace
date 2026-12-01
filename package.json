@@ -1,0 +1,36 @@
+{
+  "name": "relu-trace",
+  "version": "0.1.0",
+  "description": "A browser debugger for hand-built ReLU state machines",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:playground": "npm run build && node scripts/build-playground.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:package": "npm run build && node scripts/check-package.mjs",
+    "test:e2e": "npm run build:playground && node scripts/check-package.mjs && playwright test",
+    "prepack": "npm run build"
+  },
+  "repository": "github:sadasant/ReLU-Trace",
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "typescript": "5.9.3"
+  }
+}
