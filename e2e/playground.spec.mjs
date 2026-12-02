@@ -147,6 +147,19 @@ test('a wrong write: the reference is held back until its sentence, then pencill
   await expect(cells(page, 'distance')).toHaveText(['0', '12', '4']);
 });
 
+test('your turn puts keyboard focus on the exercise at a narrow viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('/');
+  await walkTo(page, 'Shortest-path relaxation');
+  for (const name of ['skip', 'skip', 'next', 'next']) await button(page, name).click();
+
+  await button(page, 'your turn').press('Enter');
+  await expect(button(page, 'Forward one tick')).toBeFocused();
+  await expect(button(page, 'Forward one tick')).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(margin(page)).toContainText('Tick 1 differs from the reference.');
+});
+
 test('outside the tutorial the drawing is the control: step, pick a gate, hold it, release it', async ({ page }) => {
   await page.goto('/');
   await walkTo(page, 'Pointer chase');
@@ -161,6 +174,7 @@ test('outside the tutorial the drawing is the control: step, pick a gate, hold i
   await expect(margin(page)).toHaveText('hasNext: ReLU(0 + 4 − 3) = 1.');
   await button(page, 'hasNext, output 1').click();
   await expect(margin(page)).toHaveText('hasNext is held at 0. Next instruction: follow → Halt. The run is now 1 tick, halted; it was 3.');
+  await expect(page.getByText('halted by the hold', { exact: true })).toBeVisible();
   await expect(button(page, 'hasNext, output 0, held at 0')).toHaveAttribute('aria-pressed', 'true');
   await expect(cells(page, 'visits')).toHaveText(['1', '0', '0', '0', '0', '0', '0', '0']);
   await expect(button(page, 'Tick 2')).toHaveCount(0);
@@ -173,6 +187,10 @@ test('outside the tutorial the drawing is the control: step, pick a gate, hold i
   await button(page, 'Tick 3').click();
   await expect(margin(page)).toHaveText('Tick 3: position 2 → 0, cursor 2 → 3, visits[2] ← 2. The machine halted.');
   await expect(cells(page, 'visits')).toHaveText(['1', '4', '2', '0', '0', '0', '0', '0']);
+  await button(page, 'hasNext, output 0').click();
+  await expect(margin(page)).toHaveText('hasNext is held at 0. The run does not change.');
+  await expect(page.locator('.did').getByText('halted', { exact: true })).toBeVisible();
+  await button(page, 'hasNext, output 0, held at 0').click();
 
   // The drawn controls work from the keyboard and keep focus when the drawing is redrawn.
   await button(page, 'Back one tick').press('Enter');
@@ -260,6 +278,55 @@ test('your own machine: JSON errors show by the editor, and a long RAM bank can 
 
   await button(page, 'Forward one tick').click();
   await expect(margin(page)).toHaveText('Tick 1: nothing changed. The machine halted.');
+});
+
+test('a hold cannot be moved to a gate that only ran because of the first hold', async ({ page }) => {
+  await page.goto('/');
+  await walkTo(page, 'Your own machine');
+  await page.getByRole('textbox', { name: 'Machine JSON' }).fill(JSON.stringify({
+    machine: {
+      version: 1, entry: 'start', registers: { value: { min: 0, max: 9 } }, banks: {},
+      instructions: {
+        start: { gates: [{ id: 'branch', bias: 1, terms: [] }], next: { test: 'branch', yes: 'a', no: 'b' } },
+        a: { gates: [{ id: 'out', bias: 4, terms: [] }], set: { value: 'out' }, next: null },
+        b: { gates: [{ id: 'out', bias: 7, terms: [] }], set: { value: 'out' }, next: null },
+      },
+    },
+    initial: { instruction: 'start', registers: { value: 9 }, ram: {} }, limit: 3,
+  }));
+  await button(page, 'Load machine').click();
+  await button(page, 'Tick 1').click();
+  await button(page, 'branch, output 1').click();
+  await button(page, 'Tick 2').click();
+  await button(page, 'out, output 7').click();
+  await expect(margin(page)).toContainText('b.out did not run on tick 2 in the original run.');
+  await expect(button(page, 'out, output 7')).toBeVisible();
+
+  // The first hold is still in effect. Release it and the same-named gate in a can be held.
+  await button(page, 'Tick 1').click();
+  await button(page, 'branch, output 0, held at 0').click();
+  await button(page, 'Tick 2').click();
+  await button(page, 'out, output 4').click();
+  await expect(margin(page)).toContainText('Register value: 4 → 0.');
+});
+
+test('clicking marks on a dense tick band selects those ticks', async ({ page }) => {
+  await page.goto('/');
+  await walkTo(page, 'Your own machine');
+  await page.getByRole('textbox', { name: 'Machine JSON' }).fill(JSON.stringify({
+    machine: { version: 1, entry: 'loop', registers: {}, banks: {}, instructions: { loop: { gates: [], next: 'loop' } } },
+    initial: { instruction: 'loop', registers: {}, ram: {} },
+  }));
+  await button(page, 'Load machine').click();
+
+  for (const [tick, message] of [[30, 'Tick 30: nothing changed.'], [0, 'Before the first tick.'], [64, 'Out of ticks: the budget is 64.']]) {
+    const mark = button(page, `Tick ${tick}`);
+    await mark.scrollIntoViewIfNeeded();
+    // Click the actual center rather than having Playwright search for an unobstructed point.
+    const box = await mark.locator('circle.hit').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(margin(page)).toContainText(message);
+  }
 });
 
 test('the arrow lands on the whole notebook page, on a phone as on a desktop', async ({ page }) => {

@@ -18,7 +18,7 @@ const oneGate = defineMachine(
 const sumOf = view => view.gate?.sum;
 
 // A tutorial frame says one thing and names the moment that shows it.
-//   tick, gate, hold    the tick looked at, the gate picked, and a gate held at zero on that tick
+//   tick, gate, hold    the tick looked at, the gate picked, and the { instruction, signal } held at zero on that tick
 //   focus               the parts of the drawing the sentence is about: 'middle', 'ring', 'band'. The rest goes faint.
 //   show                what stands beside the drawing: 'gate', 'memory' or 'runs'
 //   banks, registers    which banks and registers the memory shows; `both` adds the original run above the held one
@@ -110,7 +110,7 @@ export const places = {
         say: 'The machine halts after one hop. The two hops it lost are dashed.',
         tick: 1,
         gate: 'hasNext',
-        hold: 'hasNext',
+        hold: { instruction: 'follow', signal: 'hasNext' },
         focus: ['middle', 'band'],
         show: 'runs',
         chapter: 'compare',
@@ -119,7 +119,7 @@ export const places = {
         say: 'The visit to cell 1 was still written. The hold changed the branch, not the write.',
         tick: 1,
         gate: 'hasNext',
-        hold: 'hasNext',
+        hold: { instruction: 'follow', signal: 'hasNext' },
         show: 'memory',
         banks: ['visits'],
         registers: [],
@@ -273,18 +273,12 @@ export function compute(place, { tick, gate, clamp, input }, { compare = true } 
   // The single gate has one input, the reader's; its one tick is always the tick being looked at.
   const alone = place.kind === 'gate';
   const initial = alone ? { ...place.initial, registers: { ...place.initial.registers, x: input } } : place.initial;
-  const plain = inspect(machine, initial, { limit, reference });
-  // A clamp names a gate on a tick; it only holds if that gate ran on that tick.
-  const clamped = clamp && plain.ticks[clamp.tick - 1];
-  const held = clamped?.gates.some(entry => entry.id === clamp.signal)
-    ? { tick: clamp.tick, instruction: clamped.instruction, signal: clamp.signal }
-    : undefined;
   // A held run is expected to differ from the reference, so it is not compared with it.
-  const run = held ? inspect(machine, initial, { limit, clamp: held }) : plain;
+  const run = inspect(machine, initial, { limit, reference: clamp ? undefined : reference, clamp });
   const at = alone ? 1 : Math.max(0, Math.min(tick, run.ticks.length));
   const selected = run.ticks[at - 1];
   const gates = selected?.gates ?? [];
-  const checked = compare && !held && reference && selected?.outcome === 'committed';
+  const checked = compare && !clamp && reference && selected?.outcome === 'committed';
   return {
     ticks: run.ticks,
     status: run.status,
@@ -294,12 +288,12 @@ export function compute(place, { tick, gate, clamp, input }, { compare = true } 
     gate: gates.find(entry => entry.id === gate) ?? gates.find(entry => entry.id === selected?.branch?.signal) ?? gates.at(-1),
     snapshot: run.stateAfter(at),
     ended: at === run.ticks.length ? run.status : undefined,
-    clamp: held,
+    clamp,
     original: run.original,
     // The original run at the same moment, to set beside a held one.
     originalSnapshot: run.original?.stateAfter(Math.min(at, run.original.ticks.length)),
     difference: run.firstDifference,
-    mismatch: checked && plain.mismatch?.tick <= at ? plain.mismatch : undefined,
+    mismatch: checked && run.mismatch?.tick <= at ? run.mismatch : undefined,
     // What the reference says this tick should have done.
     expected: checked ? reference(run.stateAfter(at - 1)) : undefined,
   };

@@ -15,7 +15,7 @@ const hopOf = tick => {
   return read && tick.outcome === 'committed' ? [read.address, read.value] : undefined;
 };
 const hopKey = ([from, to]) => `${from}>${to}`;
-const isHeld = (view, id) => view.clamp?.tick === view.tick && view.clamp.signal === id;
+const isHeld = (view, id) => view.clamp?.tick === view.tick && view.clamp.instruction === view.selected.instruction && view.clamp.signal === id;
 const seat = (x, y, css, key) => svg('g', { class: css, transform: `translate(${pt(x, y)})`, 'data-key': key });
 const arc = (radius, from, to, sweep = 1) =>
   `M${pt(...polar(C, C, radius, from))} A${radius} ${radius} 0 ${Math.abs(to - from) > 180 ? 1 : 0} ${sweep} ${pt(...polar(C, C, radius, to))}`;
@@ -29,7 +29,7 @@ function diamond(radius, wobble) {
 
 /** What makes a drawn mark pressable: a wide invisible target and a dotted halo, which pulses when the tutorial asks for it. */
 function pressable(mark, ctx, key, name, radius, handler) {
-  mark.prepend(svg('circle', { class: 'hit', r: radius }), svg('circle', { class: `halo${ctx.asked(key) ? ' asked' : ''}`, r: radius - 2 }));
+  mark.prepend(svg('circle', { class: 'hit', r: radius }), svg('circle', { class: `halo${ctx.asked(key) ? ' asked' : ''}`, r: Math.max(0, radius - 2) }));
   return press(mark, name, handler);
 }
 
@@ -38,6 +38,8 @@ function band(zone, view, ctx, wobble) {
   const total = view.ticks.length;
   const step = Math.min(45, 360 / (total + 2.4));
   const every = step >= 14 ? 1 : Math.ceil(14 / step);
+  // Leave space between hit areas, even when adjacent marks are only a few degrees apart.
+  const radius = Math.min(16, 0.95 * BAND * Math.sin((step * Math.PI) / 360));
   const angle = index => -90 + index * step;
   if (view.tick > 0) zone.append(svg('path', { class: 'elapsed', d: arc(171, angle(0), angle(view.tick)) }));
   for (let index = 0; index <= total; index++) {
@@ -49,12 +51,13 @@ function band(zone, view, ctx, wobble) {
         ? svg('text', { y: 5, 'text-anchor': 'middle', class: 'numeral', text: index })
         : svg('circle', { class: 'pip', r: 1.2 }),
     );
-    if (ctx.can(key)) pressable(mark, ctx, key, `Tick ${index}`, 16, () => ctx.setTick(index));
+    if (ctx.can(key)) pressable(mark, ctx, key, `Tick ${index}`, radius, () => ctx.setTick(index));
     zone.append(mark);
   }
   // The window: two short strokes across the band, either side of the tick being looked at.
-  for (const side of [-4.4, 4.4]) {
-    const at = angle(view.tick) + side;
+  const halfWindow = Math.min(4.4, step / 2);
+  for (const side of [-1, 1]) {
+    const at = angle(view.tick) + side * halfWindow;
     zone.append(stroke(`M${pt(...polar(C, C, 151, at))} L${pt(...polar(C, C, 169, at + wobble(0.5)))}`, 'on fresh'));
   }
   // How the run ends, just past its last tick: a square for a halt, a wall for the budget, a cross for a failed tick.
@@ -121,7 +124,7 @@ function ring(zone, view, ctx, wobble) {
     // Pressing a gate picks it. Pressing the picked gate holds it at zero, and pressing it again releases it.
     const again = ctx.tutorial ? ctx.picked === gate.id : index === picked;
     if (again && ctx.can('hold')) {
-      pressable(mark, ctx, 'hold', name, 24, () => ctx.setClamp(held ? undefined : { tick: view.tick, signal: gate.id }));
+      pressable(mark, ctx, 'hold', name, 24, () => ctx.setClamp(held ? undefined : { tick: view.tick, instruction: view.selected.instruction, signal: gate.id }));
       mark.setAttribute('aria-pressed', String(held));
     } else if (!again && ctx.can(key)) pressable(mark, ctx, key, name, 24, () => ctx.setGate(gate.id));
     else mark.setAttribute('aria-label', name);
@@ -315,7 +318,8 @@ function readingOf(gate, held) {
 
 function endNote(view) {
   if (!view.ended || !view.tick) return '';
-  return view.clamp && view.ended === 'halt' ? 'halted by the hold' : { halt: 'halted', budget: 'out of ticks', invalid: 'the read failed' }[view.ended];
+  if (view.ended === 'halt' && view.original && (view.original.status !== 'halt' || view.tick < view.original.ticks.length)) return 'halted by the hold';
+  return { halt: 'halted', budget: 'out of ticks', invalid: 'the read failed' }[view.ended];
 }
 
 /** The line under a drawing: which instruction ran, where it went, and what it wrote. */
@@ -425,7 +429,7 @@ function gatePage(view, ctx, free) {
           type: 'button',
           'data-key': 'hold-button',
           'aria-pressed': String(held),
-          onclick: () => ctx.setClamp(held ? undefined : { tick: view.tick, signal: gate.id }),
+          onclick: () => ctx.setClamp(held ? undefined : { tick: view.tick, instruction: view.selected.instruction, signal: gate.id }),
         },
         el('span', { class: 'tickbox', 'aria-hidden': 'true', text: held ? '×' : '' }),
         el('span', { text: held ? `${gate.id} is held at 0 · release` : `hold ${gate.id} at 0 and replay` }),

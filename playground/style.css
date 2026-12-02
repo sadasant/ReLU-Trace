@@ -281,6 +281,7 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 .circle-figure[data-focus] .zone { opacity: .28; }
 .circle-figure[data-focus~="band"] .band, .circle-figure[data-focus~="ring"] .ring, .circle-figure[data-focus~="middle"] .middle { opacity: 1; }
 /* Time: numerals on the band, a window on the tick being looked at, and ink along the edge for the ticks already run. */
+.circle .zone.band > :not(.tick-mark), .circle .tick-mark > :not(.hit) { pointer-events: none; }
 .circle .tick-mark.past .numeral { fill: var(--secondary-ink); }
 .circle .tick-mark.now .numeral { fill: var(--ink); font-weight: 700; font-size: 13px; }
 .circle .elapsed { stroke: var(--ink); stroke-width: 1.7; }

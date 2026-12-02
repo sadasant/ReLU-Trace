@@ -73,7 +73,7 @@ function enter(index, forward = false) {
   // A sentence about one side of zero puts the dot there when the reader skipped the drag that would have.
   if (frame.input !== undefined) state.input = typeof frame.input === 'function' ? frame.input(state.input) : frame.input;
   state.gate = frame.gate;
-  state.clamp = frame.hold && { tick: frame.tick, signal: frame.hold };
+  state.clamp = frame.hold && { tick: frame.tick, ...frame.hold };
   if (!frame.play || !forward || calm.matches) return;
   state.tick = frame.play[0];
   frame.play.slice(1).forEach((tick, beat) => {
@@ -162,10 +162,12 @@ function go(by) {
   }
   if (!place.goal) return travel(order[order.indexOf(state.key) + 1]);
   // The tutorial ends by handing over: it closes itself and sets the reader a task.
+  const handoff = document.activeElement === next;
   stopBeats();
   Object.assign(state, { ...start, guided: false, goal: true, frame: state.frame, input: state.input });
   before = undefined;
   render({ note: 'The tutorial is closed. Everything with a dotted ring can be pressed.' });
+  if (handoff) table.querySelector('.stepper.step[tabindex]')?.focus();
 }
 
 /** A press on the drawing. In the tutorial it is what the sentence asked for, so it moves on, unless the sentence wants more. */
@@ -178,7 +180,16 @@ function act(change) {
 }
 const setTick = tick => act({ tick: Math.max(0, tick) });
 const setGate = gate => act({ gate });
-const setClamp = clamp => act({ clamp, gate: clamp?.signal ?? state.gate });
+function setClamp(clamp) {
+  if (!clamp) return act({ clamp });
+  const { tick, instruction, signal } = clamp;
+  // Moving a hold replaces it, so the selected gate has to be reachable without the old hold.
+  const originalTick = before.original?.ticks[tick - 1];
+  if (before.original && (originalTick?.instruction !== instruction || !originalTick.gates.some(gate => gate.id === signal))) {
+    return render({ note: `${instruction}.${signal} did not run on tick ${tick} in the original run. Only one gate can be held at a time.` });
+  }
+  act({ clamp, gate: signal });
+}
 const setInput = input => act({ input });
 /** A guess at where the machine goes next. A wrong one is answered, and the reader may try again. */
 function pressCell(cell) {
