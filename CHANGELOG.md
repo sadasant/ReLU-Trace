@@ -2,6 +2,21 @@
 
 All notable changes to `relu-trace` are documented in this file.
 
+## [0.2.0] - 2026-12-02
+
+The package is now headless: it runs and inspects machines and draws nothing. The inspector panel moved out of the package into an example file.
+
+### Added
+- `inspect(machine, initial, { limit, reference?, clamp? })` in `relu-trace`. It runs a separate session to its end and returns plain data: `ticks`, `status`, `stateAfter(n)`, `mismatch` (the first tick that differs from the reference) and, with a clamp, `original` and `firstDifference`. Exported types: `Inspection`, `InspectOptions`, `TickDifference`.
+- `docs/panel.md`, a guide to the example panel.
+
+### Removed
+- **Breaking:** the `relu-trace/browser` entry point and `mountInspector`. The same panel is now [`examples/inspector-panel.mjs`](examples/inspector-panel.mjs), one file built on the public API. Copy it into your project and import `mountInspector` from it; the call, options and theme tokens are unchanged.
+
+### Changed
+- The Integrate guide's browser example draws a run with `inspect` instead of mounting the inspector.
+- The playground mounts the example panel.
+
 ## [0.1.1] - 2026-12-02
 
 The runtime and its API are unchanged from 0.1.0. The changes are in the browser inspector's styling and in how the package is built and released.

@@ -1,5 +1,5 @@
 import { parseMachine } from 'relu-trace';
-import { mountInspector } from 'relu-trace/browser';
+import { mountInspector } from './examples/inspector-panel.mjs';
 import { examples } from './examples/machines.mjs';
 
 const get = id => document.getElementById(id);

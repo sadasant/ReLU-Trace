@@ -116,13 +116,22 @@ test('loads custom JSON with inline validation errors and expands RAM banks past
   await expect(stateRegion).toContainText('… (20 cells)');
 });
 
-test('runs the installed browser entry, verifies edge cases, and matches Node traces from that tarball', async ({ page }) => {
+test('runs the installed package in a browser: the guide view, the example panel, and Node trace parity', async ({ page }) => {
   await page.goto(consumerURL);
+
+  // The Integrate guide's view, compiled from its snippet and drawn from inspect() of the installed tarball.
+  const guide = page.locator('#debugger');
+  await expect(guide).toContainText('After tick 0: {"count":2}');
+  await button(page, 'Next tick').click();
+  await expect(guide).toContainText('After tick 1: {"count":3}');
+  await expect(button(page, 'Ended: halt')).toBeDisabled();
+
+  // The example panel, copied next to the page, against the same installed tarball.
   await expect(page.getByRole('region', { name: 'Session state after tick 0' })).toContainText('count');
 
   // Narrow 360px container should not introduce horizontal scroll overflow.
   const overflow = await page.evaluate(() => {
-    const el = document.querySelector('#debugger');
+    const el = document.querySelector('#panel');
     return el.scrollWidth > el.clientWidth;
   });
   expect(overflow).toBe(false);
@@ -138,7 +147,7 @@ test('runs the installed browser entry, verifies edge cases, and matches Node tr
 
   // Verify reference error styling, lifecycle hooks, and unmount stopping a running clock.
   const harness = await page.evaluate(async () => {
-    const { mountInspector } = await import('relu-trace/browser');
+    const { mountInspector } = await import(new URL('inspector-panel.mjs', location.href).href);
     const { defineMachine, relu } = await import('relu-trace');
     const machine = defineMachine({ n: { min: 0, max: 10 } }, {}, {
       loop: { inputs: { n: 'n' }, gates: [relu('inc', 1, { n: 1 })], set: { n: 'inc' }, next: 'loop' },
@@ -192,7 +201,7 @@ test('reads --relu-* theme tokens set on the container', async ({ page }) => {
   await page.goto(consumerURL);
   const inspector = page.getByRole('region', { name: 'ReLU Trace inspector' });
   await expect(inspector).toHaveCSS('background-color', 'rgb(19, 24, 21)');
-  await page.locator('#debugger').evaluate(node => node.style.setProperty('--relu-bg', 'rgb(1, 2, 3)'));
+  await page.locator('#panel').evaluate(node => node.style.setProperty('--relu-bg', 'rgb(1, 2, 3)'));
   await expect(inspector).toHaveCSS('background-color', 'rgb(1, 2, 3)');
 });
 
