@@ -195,3 +195,16 @@ test('reads --relu-* theme tokens set on the container', async ({ page }) => {
   await page.locator('#debugger').evaluate(node => node.style.setProperty('--relu-bg', 'rgb(1, 2, 3)'));
   await expect(inspector).toHaveCSS('background-color', 'rgb(1, 2, 3)');
 });
+
+test('the playground never scrolls sideways, from a small phone to a desktop', async ({ page }) => {
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    for (const name of ['Pointer chase', 'Shortest-path relaxation', 'Invalid pointer', 'Custom JSON']) {
+      await button(page, name).click();
+      if (name !== 'Custom JSON') await button(page, 'Step').click();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${name} at ${width}px`).toBeLessThanOrEqual(0);
+    }
+  }
+});
