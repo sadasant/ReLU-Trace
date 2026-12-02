@@ -11,7 +11,7 @@ The runtime and its API are unchanged from 0.1.0. The changes are in the browser
 
 ### Changed
 - Inspector button, select, and status fills are mixed from `--relu-ink`, `--relu-accent`, and `--relu-bg`, so a theme only sets the tokens. The default colors shift slightly.
-- The playground follows the notebook design of sadas.at.
+- The playground follows the notebook design of sadas.at, draws each example's starting memory, and links the install command and guides.
 - Releases publish from GitHub Actions through npm trusted publishing, with provenance and no stored npm token.
 - Built with TypeScript 7.0.2.
 - The Integrate guide installs from npm instead of a locally packed tarball.
@@ -19,6 +19,7 @@ The runtime and its API are unchanged from 0.1.0. The changes are in the browser
 
 ### Fixed
 - `--relu-*` tokens set on the container or an ancestor now reach the inspector; before, only values set on the inspector's own host element applied.
+- In a narrow inspector, the activation table keeps its headings and numbers whole and wraps only the signal name.
 
 ## [0.1.0] - 2026-12-01
 
