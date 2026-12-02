@@ -4,13 +4,21 @@ All notable changes to `relu-trace` are documented in this file.
 
 ## [0.1.1] - 2026-12-02
 
-No runtime or API changes from 0.1.0.
+The runtime and its API are unchanged from 0.1.0. The changes are in the browser inspector's styling and in how the package is built and released.
+
+### Added
+- Inspector theme tokens `--relu-control-font`, `--relu-heading-font`, and `--relu-radius`.
 
 ### Changed
+- Inspector button, select, and status fills are mixed from `--relu-ink`, `--relu-accent`, and `--relu-bg`, so a theme only sets the tokens. The default colors shift slightly.
+- The playground follows the notebook design of sadas.at.
 - Releases publish from GitHub Actions through npm trusted publishing, with provenance and no stored npm token.
-- Built with TypeScript 7.0.2; the emitted JavaScript is identical to 0.1.0.
+- Built with TypeScript 7.0.2.
 - The Integrate guide installs from npm instead of a locally packed tarball.
 - `package.json` spells out the full repository URL.
+
+### Fixed
+- `--relu-*` tokens set on the container or an ancestor now reach the inspector; before, only values set on the inspector's own host element applied.
 
 ## [0.1.0] - 2026-12-01
 
