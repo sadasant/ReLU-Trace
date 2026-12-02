@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareTick, createSession, defineMachine, greaterThan, MAX_BANK_SIZE, parseMachine, relu, ReluTraceError } from 'relu-trace';
+import { compareTick, createSession, defineMachine, greaterThan, inspect, MAX_BANK_SIZE, parseMachine, relu, ReluTraceError } from 'relu-trace';
 import { examples } from '../examples/machines.mjs';
 
 test('pointer chase matches a plain reference on each real tick and records pre-tick contributions', () => {
@@ -419,4 +419,89 @@ test('compareTick handles write-count mismatches, register diffs, no-op referenc
     }),
     { field: 'Outcome', expected: 'Committed', actual: 'boom' },
   );
+});
+
+test('inspect returns the state after every tick exactly as a stepped session reaches it', () => {
+  for (const key of ['chase', 'cycle', 'relax', 'invalid']) {
+    const { machine, initial, limit } = examples[key];
+    const run = inspect(machine, initial, { limit });
+    const session = createSession(machine, initial, { limit });
+    assert.deepEqual(run.stateAfter(0), session.snapshot(), key);
+    for (let tick = 1; tick <= run.ticks.length; tick++) {
+      session.step();
+      assert.deepEqual(run.stateAfter(tick), session.snapshot(), `${key} after tick ${tick}`);
+    }
+    assert.equal(run.status, session.status, key);
+    assert.equal(run.ticks.length, session.ticks, key);
+    // Looking at the end must not move the start.
+    assert.deepEqual(run.stateAfter(0), createSession(machine, initial, { limit }).snapshot(), key);
+    assert.equal(run.original, undefined);
+    assert.equal(run.firstDifference, undefined);
+  }
+  assert.deepEqual(['chase', 'cycle', 'relax', 'invalid'].map(key => inspect(examples[key].machine, examples[key].initial, { limit: examples[key].limit }).status),
+    ['halt', 'budget', 'halt', 'invalid']);
+
+  const { machine, initial, limit } = examples.chase;
+  const run = inspect(machine, initial, { limit });
+  run.stateAfter(1).ram.visits[0] = 7;
+  assert.equal(run.stateAfter(1).ram.visits[0], 1);
+  for (const tick of [-1, 4, 1.5, '1']) {
+    assert.throws(() => run.stateAfter(tick), error => error instanceof ReluTraceError && error.code === 'VALIDATION_ERROR' && error.path === 'tick', String(tick));
+  }
+  assert.throws(() => inspect(machine, initial, { limit, onTick() {} }), /unexpected property onTick/);
+  assert.throws(() => inspect(machine, initial, { limit, reference: {} }), /Reference must be a function/);
+  assert.throws(() => inspect(machine, initial, {}), /Tick limit must be a safe integer/);
+});
+
+test('inspect with a clamp keeps the original run and names the first tick where the two differ', () => {
+  const { machine, initial, limit, reference } = examples.chase;
+  const held = inspect(machine, initial, { limit, clamp: { tick: 2, instruction: 'follow', signal: 'hasNext' } });
+  assert.equal(held.status, 'halt');
+  assert.deepEqual([held.ticks.length, held.original.ticks.length], [2, 3]);
+  assert.deepEqual(held.firstDifference, { tick: 2, field: 'Next instruction', expected: 'follow', actual: 'Halt' });
+  // The clamp changed the branch, not the write: the visit of tick 2 is logged in both runs.
+  assert.deepEqual(held.stateAfter(2).ram.visits, held.original.stateAfter(2).ram.visits);
+  assert.deepEqual(held.original.stateAfter(3).ram.visits.slice(0, 3), [1, 4, 2]);
+  assert.equal(held.original.original, undefined);
+
+  // The gate named zero is already 0, so holding it changes no transition; the original is still reported.
+  const idle = inspect(machine, initial, { limit, clamp: { tick: 1, instruction: 'follow', signal: 'zero' } });
+  assert.equal(idle.firstDifference, undefined);
+  assert.deepEqual(idle.ticks, idle.original.ticks);
+
+  // Each run is compared with the reference by itself: the clamped run stops matching on the clamped tick.
+  const judged = inspect(machine, initial, { limit, reference, clamp: { tick: 2, instruction: 'follow', signal: 'hasNext' } });
+  assert.deepEqual(judged.mismatch, { tick: 2, field: 'Next instruction', expected: 'follow', actual: 'Halt' });
+  assert.equal(judged.original.mismatch, undefined);
+
+  // A held data gate shows up as the register it feeds: the cursor stays where it was.
+  const data = inspect(machine, initial, { limit, clamp: { tick: 1, instruction: 'follow', signal: 'increment' } });
+  assert.deepEqual(data.firstDifference, { tick: 1, field: 'Register cursor', expected: '1', actual: 'Unchanged' });
+});
+
+test('inspect reports the first tick that differs from the reference, from the state before that tick', () => {
+  const relax = examples.relax;
+  assert.deepEqual(inspect(relax.machine, relax.initial, { limit: relax.limit, reference: relax.reference }).mismatch,
+    { tick: 1, field: 'RAM write 2', expected: 'predecessor[1] ← 2', actual: 'predecessor[1] ← 0' });
+
+  // The chase reference follows the pointer stored at the position before the tick, so it only agrees when given that state.
+  const { machine, initial, limit, reference } = examples.chase;
+  assert.equal(inspect(machine, initial, { limit, reference }).mismatch, undefined);
+
+  // A reference that is wrong from the second tick on is asked twice. What it does to its copy of the state
+  // reaches neither the run nor its own next call: with the pointers erased it would expect a halt instead.
+  const seen = [];
+  const run = inspect(machine, initial, {
+    limit,
+    reference(before) {
+      seen.push(before.registers.cursor);
+      const expected = reference(before);
+      before.ram.pointers.fill(0);
+      return before.registers.cursor === 1 ? { ...expected, writes: [] } : expected;
+    },
+  });
+  assert.deepEqual(seen, [0, 1]);
+  assert.deepEqual(run.mismatch, { tick: 2, field: 'RAM write 1', expected: 'No write', actual: 'visits[1] ← 4' });
+  assert.deepEqual(run.stateAfter(3).ram.visits.slice(0, 4), [1, 4, 2, 0]);
+  assert.throws(() => inspect(machine, initial, { limit, reference() { throw new Error('bad reference'); } }), /bad reference/);
 });
