@@ -4,7 +4,12 @@ All notable changes to `relu-trace` are documented in this file.
 
 ## [Unreleased]
 
-The package is unchanged. The playground is redrawn.
+The package is unchanged. The playground is redrawn, and the README and guides are rewritten around what it taught.
+
+### Added
+- [Draw your own](docs/draw.md), a guide that builds a circle of ticks and gates from `inspect` in about 45 lines of JavaScript and 7 of CSS, with a gate you can hold. Its code is cut out of the guide and tested in three browsers against the installed package.
+- The README shows the playground, and a runnable example with its output. The package check runs that example and compares what it prints.
+- The Integrate guide ends with a task, and the Explore guide ends with the same hold in code.
 
 ### Changed
 - The playground opens with what a ReLU state machine is and why it needs a debugger, then a map of six places, each named for what it teaches, and one notebook page that holds the place being looked at.
@@ -13,6 +18,7 @@ The package is unchanged. The playground is redrawn.
 - Each place has a tutorial, open by default, that the reader performs: a sentence asks for one press, only that mark can be pressed, and the press moves on. Its chapters are the three things to look at. It ends with a task that the page checks with `inspect`.
 - Comparisons are drawn: the original run beside the held one, the reference's value pencilled over the cell that differs, and a wall on the band where the tick budget ends.
 - The page fits one screen at every step, on a phone and on a desktop.
+- The README opens with what a ReLU state machine is, and organises the API under the playground's three things to look at. Serving and publishing the playground moved to the Contribute guide.
 - The playground no longer mounts `examples/inspector-panel.mjs`. That file is unchanged and still tested against the installed package.
 
 ## [0.2.0] - 2026-12-02

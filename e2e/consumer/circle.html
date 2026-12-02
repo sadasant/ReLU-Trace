@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>The Draw guide's circle on the installed package</title>
+  <script type="importmap">
+    {"imports":{"relu-trace":"./node_modules/relu-trace/dist/index.js"}}
+  </script>
+  <!-- circle.mjs and circle.css are cut from docs/draw.md by scripts/check-package.mjs. ?example=<key> draws one of the example machines. -->
+  <link rel="stylesheet" href="./circle.css">
+  <script type="module">
+    import { drawCircle } from './circle.mjs';
+    import { examples } from './machines.mjs';
+    const { machine, initial, limit } = examples[new URLSearchParams(location.search).get('example') ?? 'chase'];
+    drawCircle(document.querySelector('#circle'), machine, initial, { limit });
+  </script>
+</head>
+<body><div id="circle"></div></body>
+</html>

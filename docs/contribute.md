@@ -2,6 +2,20 @@
 
 Run `npm ci`, `npm test`, and `npm run build:playground` from a clean checkout. The package uses TypeScript and the test suite uses Node's built-in test runner. No app framework or runtime dependency is needed.
 
+## Serve the playground
+
+With Node 22+ and Python 3:
+
+```sh
+npm ci
+npm run build:playground
+python3 -m http.server 8080 --bind 127.0.0.1 --directory site
+```
+
+Open `http://127.0.0.1:8080/`. For static hosting, publish the generated `site/` directory as a unit. No backend, transpiler in the browser, or telemetry is required.
+
+To update the public site, wait for `Check` on `main` to pass, then run **Publish playground** from `main` in **Actions**. The workflow uploads only `site/`. The built browser JavaScript and example data are public; repository access is unchanged.
+
 ## Follow one tick
 
 1. `src/model.ts` defines the portable machine and validates name resolution, operand order, and ranges. `src/builder.ts` only emits that same representation.
@@ -14,4 +28,17 @@ Start by writing ordinary code for a single reference transition. For example, a
 
 Then emit the gate definition, start a `createSession`, and call `compareTick(reference(before), tick)` using a pre-tick snapshot. In the existing relaxation fixture, temporarily change the second write's `value` from `oldPred` to `source`: the intended mismatch assertion in `test/runtime.test.mjs` must fail locally. Revert that temporary mutation before contributing. Add a new playground entry only if it teaches a different debugging question, not just another circuit of the same shape.
 
-Before proposing a change, run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build:playground`. `npm run test:package` installs the tarball into an independent consumer and compiles the Integrate guide's snippets. For browser changes, install the test browsers (`npx playwright install chromium firefox webkit`; on Linux add `--with-deps` if system libraries are missing), then run `npm run test:e2e` (set `PLAYWRIGHT_SITE_PORT` / `PLAYWRIGHT_CONSUMER_PORT` if ports `4173`/`4174` are busy). The suite serves the playground and the packed consumer separately using Python 3 and drives the same controls a user sees: `e2e/playground.spec.mjs` covers the playground, and `e2e/consumer.spec.mjs` covers the installed package and the example panel. It also compares installed browser and Node traces for all the examples. Keep new assertions on observable transitions rather than on how a tick is implemented.
+Before proposing a change, run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build:playground`. `npm run test:package` installs the tarball into an independent consumer, runs the README's example and compares what it prints with the README, compiles the Integrate guide's snippets, and cuts `circle.mjs` and `circle.css` out of the Draw guide. Change those code blocks in the guides themselves; there is no second copy. For browser changes, install the test browsers (`npx playwright install chromium firefox webkit`; on Linux add `--with-deps` if system libraries are missing), then run `npm run test:e2e` (set `PLAYWRIGHT_SITE_PORT` / `PLAYWRIGHT_CONSUMER_PORT` if ports `4173`/`4174` are busy). The suite serves the playground and the packed consumer separately using Python 3 and drives the same controls a user sees: `e2e/playground.spec.mjs` covers the playground, and `e2e/consumer.spec.mjs` covers the installed package, the example panel and the Draw guide's circle. It also compares installed browser and Node traces for all the examples. Keep new assertions on observable transitions rather than on how a tick is implemented.
+
+## Write a guide the way the playground teaches
+
+The playground was rebuilt around a few rules, and the guides follow them.
+
+- **Show the result first.** A guide opens with what the reader will have at the end: the output, or a picture of it.
+- **One step, one press.** Each step asks for one action and says what the reader should then see.
+- **Ask before you tell.** Where a result is surprising, ask the reader to predict it and put the answer behind a `<details>`.
+- **End on a task.** The last section sets something to do, with a way to check it.
+- **Use the same words everywhere.** A tick, a gate, a register, a RAM bank. The playground *holds* a gate; the code *clamps* a signal. Say so once where a reader crosses from one to the other.
+- **Run the code in the guide.** `scripts/check-package.mjs` cuts the README's example, the Integrate guide's three files and the Draw guide's two files out of the Markdown and runs them against the installed package, so they cannot drift from it. Add a new file a reader will copy to that script.
+
+The images in the README and the Draw guide live in `.github/readme/`, outside `docs/`, which ships in the npm tarball.

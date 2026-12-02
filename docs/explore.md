@@ -1,6 +1,6 @@
 # Explore: change a branch without changing a write
 
-Open [the playground](https://sadasant.github.io/ReLU-Trace/). If you are starting from the source checkout, use the [local playground instructions](../README.md#start-here).
+Open [the playground](https://sadasant.github.io/ReLU-Trace/). If you are starting from the source checkout, use the [local playground instructions](contribute.md#serve-the-playground).
 
 The playground is a map of six places. Each opens with a tutorial that asks for one press at a time and ends by setting you a task. This guide covers the second place, **Pointer chase**, with the tutorial closed, so that you choose every press yourself.
 
@@ -29,3 +29,13 @@ On a phone the gate and the memory share the space under the drawing. Two tabs, 
 - **a wrong write** is one step of a shortest-path relaxation. The distance improves from 12 to 6, so checking only the distance would pass. With the tutorial closed, the line reports that tick 1 differs from the reference, and the value the reference expected, `2`, is pencilled over `predecessor[1]`, where the machine wrote `0`.
 - **a loop** and **a bad read**: a budget stop still has a next instruction, and a failed read commits nothing.
 - **your own** takes a machine as JSON, `{ machine, initial, limit }`, in the [machine format](machine-v1.md), and draws it on the same page. Errors name the field they are about.
+
+## The same thing in code
+
+The playground calls one function for everything on the page. To **hold** a gate here is to **clamp** a signal there:
+
+```js
+const run = inspect(machine, initial, { limit: 6, clamp: { tick: 1, instruction: 'follow', signal: 'hasNext' } });
+```
+
+`run.firstDifference` is the line the playground printed in step 4, and `run.original` is the run it drew above the held one. The [Integrate guide](integrate.md) starts from there, and [Draw your own](draw.md) builds a small circle from the same call.

@@ -62,10 +62,28 @@ The page shows `{"count":2}` before the first tick and `{"count":3}` after it. W
 
 To ask what one activation was responsible for, pass `clamp: { tick, instruction, signal }`. The result is the run with that gate's output held at zero on that tick, `run.original` is the run without it, and `run.firstDifference` names the first tick and field where the two differ. For an app that already runs a machine, pass a copy from your session's `snapshot()` at the point you want to investigate; your live app's clocks and memory are not touched.
 
-The package draws nothing. [The panel guide](panel.md) covers a ready-made inspector you can copy into your project, in one file with no dependencies.
+The package draws nothing. [Draw your own](draw.md) builds a circle of ticks and gates from `inspect` in about 45 lines, and [the panel guide](panel.md) covers a ready-made inspector you can copy into your project, in one file with no dependencies.
 
 ## Bring your own definition
 
 You can replace `defineMachine(...)` above with a plain `Machine` object. Keep registers, RAM, and instruction boundaries explicit: map pre-tick inputs to names, topologically order the weighted ReLUs, then bind outputs to register destinations, condition bits, or write ports. Pass the resulting object to `createSession` or `inspect`. See the [v1 contract](machine-v1.md) and [raw relaxation definition](../examples/machines.mjs) for a guarded-write example. Do not round floating-point weights or silently translate unsupported ops.
 
 An optional `reference(before)` callback returns the expected next instruction, changed registers, and ordered RAM writes. It runs over a detached pre-tick snapshot and never affects execution. Pass it to `inspect` as `reference` and read `run.mismatch`, the first tick that differs from it; or compare one tick yourself with `compareTick(expected, actual)`. Stop at the first difference; a later comparison on an already-diverged state does not measure the original failure.
+
+## Your turn
+
+The counter has one gate and runs for one tick. Before you run this, predict what it prints.
+
+```js
+const held = inspect(machine, initial, { limit: 4, clamp: { tick: 1, instruction: 'add', signal: 'incremented' } });
+console.log(held.firstDifference, held.status);
+```
+
+<details>
+<summary>What it prints</summary>
+
+`{ tick: 1, field: 'Register count', expected: '3', actual: '0' }` and `halt`.
+
+The gate computed 3 and the machine was given 0: `held.ticks[0].gates[0]` has `activation: 3` and `output: 0`. The tick still committed and the machine still halted, because `next` is `null` whatever the gate lets through. A clamp changes one gate's output on one tick. What the instruction does with that output is unchanged.
+
+</details>

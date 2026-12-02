@@ -94,6 +94,54 @@ test('the example panel expands RAM banks past 16 cells', async ({ page }) => {
   await expect(stateRegion).toContainText('… (20 cells)');
 });
 
+test("the Draw guide's circle moves along a run, holds a gate, and says what that changed", async ({ page }) => {
+  // circle.mjs and circle.css are the guide's own code blocks, drawn from inspect() of the installed tarball.
+  await page.goto(`${consumerURL}circle.html?example=chase`);
+  const said = page.getByRole('status');
+  const ticks = page.getByRole('button', { name: /^Tick \d+$/ });
+  const gates = page.getByRole('button', { name: /, output \d+$/ });
+  const registers = page.locator('#circle pre');
+  await expect(said).toHaveText('Tick 0 of 3. The run ends in halt.');
+  await expect(ticks).toHaveCount(4);
+  await expect(gates).toHaveCount(0);
+  await expect(registers).toHaveText('position 1 cursor 0');
+
+  await button(page, 'Tick 1').click();
+  await expect(page.getByRole('button', { name: 'Tick 1', exact: true, pressed: true })).toBeFocused();
+  await expect(gates).toHaveCount(5);
+  await expect(button(page, 'hasNext_difference, output 4')).toBeVisible();
+  await expect(button(page, 'hasNext_excess, output 3')).toBeVisible();
+  await expect(registers).toHaveText('position 4 cursor 1');
+  const place = await button(page, 'Tick 1').boundingBox();
+
+  // Holding the gate that picks the branch ends the run two ticks early. The tick being looked at keeps its place.
+  await button(page, 'hasNext, output 1').click();
+  await expect(said).toHaveText('hasNext is held at zero on tick 1. Next instruction: follow → Halt.');
+  await expect(page.getByRole('button', { name: 'hasNext, output 0', exact: true, pressed: true })).toBeFocused();
+  await expect(ticks).toHaveCount(2);
+  await expect(registers).toHaveText('position 4 cursor 1');
+  expect(await button(page, 'Tick 1').boundingBox()).toEqual(place);
+
+  // Holding another gate replaces the hold: the run is three ticks again, and a register is what differs.
+  // The cursor was 0 and is set to 0, so the held tick does not change it.
+  await button(page, 'increment, output 1').click();
+  await expect(said).toHaveText('increment is held at zero on tick 1. Register cursor: 1 → Unchanged.');
+  await expect(page.getByRole('button', { name: 'hasNext, output 1', exact: true, pressed: false })).toBeVisible();
+  await expect(ticks).toHaveCount(4);
+  await expect(registers).toHaveText('position 4 cursor 0');
+
+  // A gate that already let nothing through changes nothing when held.
+  await button(page, 'zero, output 0').click();
+  await expect(said).toHaveText('zero is held at zero on tick 1. Nothing changed.');
+
+  // Pressing the held gate releases it, and the last tick shows the state the original run ended in.
+  await button(page, 'zero, output 0').click();
+  await expect(said).toHaveText('Tick 1 of 3. The run ends in halt.');
+  await button(page, 'Tick 3').press('Enter');
+  await expect(said).toHaveText('Tick 3 of 3. The run ends in halt.');
+  await expect(registers).toHaveText('position 0 cursor 3');
+});
+
 test('runs the installed package in a browser: the guide view, the example panel, and Node trace parity', async ({ page }) => {
   await page.goto(consumerURL);
 
