@@ -6,7 +6,7 @@ The circuit's weights specify the rule; the registers and RAM supply the values 
 
 ## Start here
 
-- [Explore the playground](docs/explore.md): follow a pointer, change its branch, and see why the same write still happens. No install for visitors to a hosted copy.
+- [Open the public playground](https://sadasant.github.io/ReLU-Trace/): no install or GitHub sign-in required. Follow the [Explore guide](docs/explore.md) to change a branch without changing its RAM write.
 - [Integrate the package](docs/integrate.md): build a machine or map an existing graph, mount a debugger, and run a Node assertion over the same machine.
 - [Contribute a fixture](docs/contribute.md): follow a tick through the runtime and add a test that would catch a wrong transition.
 - [Machine format and tick semantics](docs/machine-v1.md): the contract shared by the builder, runtime, and debugger.
@@ -21,6 +21,8 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory site
 ```
 
 Open `http://127.0.0.1:8080/`. For static hosting, publish the generated `site/` directory as a unit. No backend, transpiler in the browser, or telemetry is required.
+
+To update the public site, wait for `Check` on `main` to pass, then run **Publish playground** from `main` in **Actions**. The workflow uploads only `site/`. The built browser JavaScript and example data are public; repository access is unchanged.
 
 ## What you can use
 
