@@ -187,3 +187,11 @@ test('runs the installed browser entry, verifies edge cases, and matches Node tr
   const node = JSON.parse(readFileSync(new URL('../test-site/consumer/node-traces.json', import.meta.url), 'utf8'));
   expect(browser).toEqual(node);
 });
+
+test('reads --relu-* theme tokens set on the container', async ({ page }) => {
+  await page.goto(consumerURL);
+  const inspector = page.getByRole('region', { name: 'ReLU Trace inspector' });
+  await expect(inspector).toHaveCSS('background-color', 'rgb(19, 24, 21)');
+  await page.locator('#debugger').evaluate(node => node.style.setProperty('--relu-bg', 'rgb(1, 2, 3)'));
+  await expect(inspector).toHaveCSS('background-color', 'rgb(1, 2, 3)');
+});
