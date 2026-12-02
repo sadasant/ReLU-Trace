@@ -2,7 +2,7 @@
 
 ## Scope
 
-`relu-trace` is a zero-dependency runtime and browser inspector for hand-built ReLU state machines. Machine definitions and snapshots are treated as trusted local inputs; do not accept arbitrary untrusted definitions on a shared server without bounding tick limits and RAM bank sizes.
+`relu-trace` is a zero-dependency runtime and run inspection API for hand-built ReLU state machines. Machine definitions and snapshots are treated as trusted local inputs; do not accept arbitrary untrusted definitions on a shared server without bounding tick limits and RAM bank sizes.
 
 ## Reporting a Vulnerability
 

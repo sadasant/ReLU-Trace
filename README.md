@@ -7,7 +7,8 @@ The circuit's weights specify the rule; the registers and RAM supply the values 
 ## Start here
 
 - [Open the public playground](https://sadasant.github.io/ReLU-Trace/): no install or GitHub sign-in required. Follow the [Explore guide](docs/explore.md) to change a branch without changing its RAM write.
-- [Integrate the package](docs/integrate.md): build a machine or map an existing graph, mount a debugger, and run a Node assertion over the same machine.
+- [Integrate the package](docs/integrate.md): build a machine or map an existing graph, read a whole run as data, and run a Node assertion over the same machine.
+- [Copy the panel](docs/panel.md): a ready-made inspector in one file, the one the playground mounts.
 - [Contribute a fixture](docs/contribute.md): follow a tick through the runtime and add a test that would catch a wrong transition.
 - [Machine format and tick semantics](docs/machine-v1.md): the contract shared by the builder, runtime, and debugger.
 
@@ -28,10 +29,11 @@ To update the public site, wait for `Check` on `main` to pass, then run **Publis
 
 | Import | What it gives you |
 | --- | --- |
-| `relu-trace` | ESM builder, deterministic runtime (`createSession`, `Session`), named traces, structured `ReluTraceError` codes, and a reference comparison helper. Node and browser, no DOM or runtime dependencies. |
-| `relu-trace/browser` | A Trusted-Types-safe, themeable Shadow DOM inspector with step/run/pause/run-to-end/reset, speed control, signal breakdowns, reference comparison, single-activation clamp & clear, expandable RAM banks, and lifecycle callbacks. |
+| `relu-trace` | ESM builder, deterministic runtime (`createSession`, `Session`), named traces, structured `ReluTraceError` codes, a reference comparison helper, and `inspect`, which returns a finished run as plain data: every tick, the state after any tick, the first mismatch with a reference, and what holding one activation at zero changed. Node and browser, no DOM or runtime dependencies. |
 
-Want just the runtime? Give it a machine definition and a starting snapshot. The builder is optional. The inspector opens a separate session and does not attach to a live app. This is for small, designed circuits with bounded integer state, not for training models, importing checkpoints, proving all executions correct, or replacing a tensor runtime.
+The package draws nothing. For a user interface, copy [`examples/inspector-panel.mjs`](examples/inspector-panel.mjs): a Trusted-Types-safe, themeable Shadow DOM panel with step/run/pause/run-to-end/reset, signal breakdowns, reference comparison, and single-activation clamp & clear, built only on the exports above. Versions before 0.2.0 shipped it as `relu-trace/browser`.
+
+Give the runtime a machine definition and a starting snapshot. The builder is optional. `inspect` opens a separate session and does not attach to a live app. This is for small, designed circuits with bounded integer state, not for training models, importing checkpoints, proving all executions correct, or replacing a tensor runtime.
 
 ## Supported and checked
 

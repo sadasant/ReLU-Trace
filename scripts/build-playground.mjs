@@ -13,6 +13,8 @@ for (const file of await readdir(atRoot('dist'), { withFileTypes: true })) {
     await copyFile(atRoot(`dist/${file.name}`), atRoot(`site/dist/${file.name}`));
   }
 }
-await copyFile(atRoot('examples/machines.mjs'), atRoot('site/examples/machines.mjs'));
+for (const file of ['machines.mjs', 'inspector-panel.mjs']) {
+  await copyFile(atRoot(`examples/${file}`), atRoot(`site/examples/${file}`));
+}
 await cp(atRoot('playground/fonts'), atRoot('site/fonts'), { recursive: true });
 console.log('Static playground built in site/');

@@ -32,21 +32,40 @@ if (tick?.outcome !== 'committed' || tick.transition.changes.count?.value !== 3 
 }
 ```
 
-Put this in a browser module such as `browser.ts`. Add `<div id="debugger"></div>` to your page and load the module after the element exists. Use your app's bundler to resolve the package imports, or use an import map that serves the installed `dist/index.js` and `dist/browser.js` with their relative dependencies, as [the playground](../playground/index.html) does.
+`inspect` runs a separate session to its end and returns the whole run as plain data: every tick's trace, how the run ended, and the state after any tick. It touches no DOM, so the same call works in a Node test and in a page. Put this in a browser module such as `browser.ts`. Add `<div id="debugger"></div>` to your page and load the module after the element exists. Use your app's bundler to resolve the package import, or use an import map that serves the installed `dist/index.js` with its relative dependencies, as [the playground](../playground/index.html) does.
 
 ```ts
-import { mountInspector } from 'relu-trace/browser';
+import { inspect } from 'relu-trace';
 import { machine, initial } from './machine.js';
 
 const target = document.querySelector<HTMLElement>('#debugger');
 if (!target) throw new Error('Missing debugger element');
-export const unmount = mountInspector(target, { machine, initial, limit: 4 });
+
+const run = inspect(machine, initial, { limit: 4 });
+let tick = 0;
+const next = document.createElement('button');
+const state = document.createElement('pre');
+function draw() {
+  next.textContent = tick < run.ticks.length ? 'Next tick' : `Ended: ${run.status}`;
+  next.disabled = tick === run.ticks.length;
+  state.textContent = `After tick ${tick}: ${JSON.stringify(run.stateAfter(tick).registers)}`;
+}
+next.onclick = () => {
+  tick += 1;
+  draw();
+};
+target.append(next, state);
+draw();
 ```
 
-The inspector shows `count = 2` before you start and `count = 3` after one step. Call `unmount()` on route or component cleanup (active playback timers also stop automatically if the host element is removed from the DOM). Optional `onTick(trace, snapshot)` and `onStatusChange(status, snapshot)` callbacks let host apps observe execution without touching internal state. For an app that already runs a machine, pass a copy from your session's `snapshot()` at the point you want to investigate; your live app's clocks and memory are not touched. Mount behind a development route when snapshots contain application data. The inspector builds its Shadow DOM without `innerHTML` and applies styles via `adoptedStyleSheets` (with a `<style>` fallback), making it compatible with Trusted Types and strict-CSP hosts. Host pages can theme it by setting `--relu-bg`, `--relu-surface`, `--relu-panel`, `--relu-ink`, `--relu-muted`, `--relu-accent`, `--relu-rule`, `--relu-mono`, `--relu-font`, `--relu-control-font`, `--relu-heading-font`, or `--relu-radius` on the mounted container or any ancestor.
+The page shows `{"count":2}` before the first tick and `{"count":3}` after it. Which tick is on screen is a variable in your own code; the run does not change when you move through it. `run.ticks[tick - 1]` is the trace of the tick you are looking at: its inputs, RAM reads, each gate's weighted terms and output, the branch, and what it committed.
+
+To ask what one activation was responsible for, pass `clamp: { tick, instruction, signal }`. The result is the run with that gate's output held at zero on that tick, `run.original` is the run without it, and `run.firstDifference` names the first tick and field where the two differ. For an app that already runs a machine, pass a copy from your session's `snapshot()` at the point you want to investigate; your live app's clocks and memory are not touched.
+
+The package draws nothing. [The panel guide](panel.md) covers a ready-made inspector you can copy into your project: the panel the playground mounts, in one file with no dependencies.
 
 ## Bring your own definition
 
-You can replace `defineMachine(...)` above with a plain `Machine` object. Keep registers, RAM, and instruction boundaries explicit: map pre-tick inputs to names, topologically order the weighted ReLUs, then bind outputs to register destinations, condition bits, or write ports. Pass the resulting object to both `createSession` and `mountInspector`. See the [v1 contract](machine-v1.md) and [raw relaxation definition](../examples/machines.mjs) for a guarded-write example. Do not round floating-point weights or silently translate unsupported ops.
+You can replace `defineMachine(...)` above with a plain `Machine` object. Keep registers, RAM, and instruction boundaries explicit: map pre-tick inputs to names, topologically order the weighted ReLUs, then bind outputs to register destinations, condition bits, or write ports. Pass the resulting object to `createSession` or `inspect`. See the [v1 contract](machine-v1.md) and [raw relaxation definition](../examples/machines.mjs) for a guarded-write example. Do not round floating-point weights or silently translate unsupported ops.
 
-An optional `reference(before)` callback returns the expected next instruction, changed registers, and ordered RAM writes. It runs over a detached pre-tick snapshot and never affects execution. For headless tests, compare the output of the same callback with `compareTick(expected, actual)`. Stop at the first difference; a later comparison on an already-diverged state does not measure the original failure.
+An optional `reference(before)` callback returns the expected next instruction, changed registers, and ordered RAM writes. It runs over a detached pre-tick snapshot and never affects execution. Pass it to `inspect` as `reference` and read `run.mismatch`, the first tick that differs from it; or compare one tick yourself with `compareTick(expected, actual)`. Stop at the first difference; a later comparison on an already-diverged state does not measure the original failure.

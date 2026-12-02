@@ -6,7 +6,7 @@ Run `npm ci`, `npm test`, and `npm run build:playground` from a clean checkout. 
 
 1. `src/model.ts` defines the portable machine and validates name resolution, operand order, and ranges. `src/builder.ts` only emits that same representation.
 2. `src/runtime.ts` owns the clock boundary: capture pre-tick sources, evaluate ReLUs, validate all proposed writes and the target conditions, then commit. Trace fields are populated during that evaluation, not by re-evaluating the circuit later.
-3. `src/compare.ts` finds the first differing field. `src/browser.ts` owns playback and presentation, not ReLU evaluation. `playground/main.mjs` mounts the same browser entry point that an external app imports.
+3. `src/compare.ts` finds the first differing field. `src/inspect.ts` runs a session to its end and derives what a debugger shows: the state after any tick, the first mismatch with a reference, and where a clamped run departs from the original. Nothing in `src` touches the DOM. `examples/inspector-panel.mjs` owns playback and presentation, using only the public API, and `playground/main.mjs` mounts that file.
 
 ## Add a case worth keeping
 

@@ -1,6 +1,6 @@
 {
   "name": "relu-trace",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A browser debugger for hand-built ReLU state machines",
   "license": "MIT",
   "author": "Daniel Rodríguez",
@@ -30,10 +30,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./browser": {
-      "types": "./dist/browser.d.ts",
-      "default": "./dist/browser.js"
     }
   },
   "files": [
