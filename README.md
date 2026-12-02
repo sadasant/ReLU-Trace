@@ -28,13 +28,13 @@ To update the public site, wait for `Check` on `main` to pass, then run **Publis
 
 | Import | What it gives you |
 | --- | --- |
-| `relu-trace` | ESM builder, deterministic runtime, named traces, and a reference comparison helper. Node and browser, no DOM or runtime dependencies. |
-| `relu-trace/browser` | An embeddable inspector with step/run/pause/reset, signal breakdowns, reference comparison, and single-activation replay. |
+| `relu-trace` | ESM builder, deterministic runtime (`createSession`, `Session`), named traces, structured `ReluTraceError` codes, and a reference comparison helper. Node and browser, no DOM or runtime dependencies. |
+| `relu-trace/browser` | A Trusted-Types-safe, themeable Shadow DOM inspector with step/run/pause/run-to-end/reset, speed control, signal breakdowns, reference comparison, single-activation clamp & clear, expandable RAM banks, and lifecycle callbacks. |
 
 Want just the runtime? Give it a machine definition and a starting snapshot. The builder is optional. The inspector opens a separate session and does not attach to a live app. This is for small, designed circuits with bounded integer state, not for training models, importing checkpoints, proving all executions correct, or replacing a tensor runtime.
 
 ## Supported and checked
 
-CI verifies the headless API and an installation of the packed package on Node 22, 24, and 26. It exercises the playground and installed package in Chromium, Firefox, and WebKit, including exact trace parity for the examples. WebKit in CI is not a test on an Apple device. Run `npm run test:package` to verify the tarball, or see the [contributor guide](docs/contribute.md) for browser setup.
+CI runs linting, TypeScript checks, `npm audit`, the headless API test suite, and an installation of the packed package on Node 22, 24, and 26. It exercises the playground (including custom JSON loading) and installed package in Chromium, Firefox, and WebKit, including exact trace parity for the examples. WebKit in CI is not a test on an Apple device. Run `npm run test:package` to verify the tarball, or see the [contributor guide](docs/contribute.md) for browser setup.
 
-**Release status:** not published to npm. Run `npm pack` and install the resulting tarball. No public license or release has been selected.
+**Release & license:** MIT licensed ([`LICENSE`](LICENSE)). Tagged `v*.*.*` releases publish to npm with provenance via [`.github/workflows/release.yml`](.github/workflows/release.yml); locally, run `npm pack` to install a tarball directly.

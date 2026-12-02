@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+run_step() {
+  local label="$1"
+  shift
+  local start end
+  start="$(date +%s)"
+  echo "[setup] $label"
+  "$@"
+  end="$(date +%s)"
+  echo "[setup] $label completed in $((end - start))s"
+}
+
+# Install npm dependencies when node_modules is missing or package-lock.json changed.
+lock_stamp="node_modules/.agents-lock.sha256"
+lock_hash="$(sha256sum package-lock.json | awk '{print $1}')"
+if [[ ! -f "$lock_stamp" || "$(cat "$lock_stamp")" != "$lock_hash" ]]; then
+  run_step "npm ci" npm ci --no-audit --no-fund
+  printf '%s\n' "$lock_hash" > "$lock_stamp"
+else
+  echo "[setup] npm dependencies already match package-lock.json"
+fi
+
+# Install Playwright Chromium browser for E2E checks if not already cached.
+if ! compgen -G "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}/chromium-*" >/dev/null 2>&1; then
+  run_step "playwright install chromium" npx playwright install chromium
+else
+  echo "[setup] Playwright Chromium already cached"
+fi
+
+run_step "npm run build" npm run build

@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "rootDir": "."
+  },
+  "include": ["src", "examples", "scripts", "playwright.config.mjs"],
+  "exclude": ["dist", "site", "test-site", "node_modules"]
+}

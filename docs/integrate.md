@@ -43,7 +43,7 @@ if (!target) throw new Error('Missing debugger element');
 export const unmount = mountInspector(target, { machine, initial, limit: 4 });
 ```
 
-The inspector shows `count = 2` before you start and `count = 3` after one step. Call `unmount()` on route or component cleanup. For an app that already runs a machine, pass a copy from your session's `snapshot()` at the point you want to investigate; your live app's clocks and memory are not touched. Mount behind a development route when snapshots contain application data. The inspector uses a shadow root and inline styles; hosts with strict inline-style or Trusted Types policies should use a compatible debug page for this release.
+The inspector shows `count = 2` before you start and `count = 3` after one step. Call `unmount()` on route or component cleanup (active playback timers also stop automatically if the host element is removed from the DOM). Optional `onTick(trace, snapshot)` and `onStatusChange(status, snapshot)` callbacks let host apps observe execution without touching internal state. For an app that already runs a machine, pass a copy from your session's `snapshot()` at the point you want to investigate; your live app's clocks and memory are not touched. Mount behind a development route when snapshots contain application data. The inspector builds its Shadow DOM without `innerHTML` and applies styles via `adoptedStyleSheets` (with a `<style>` fallback), making it compatible with Trusted Types and strict-CSP hosts. Host pages can theme it by setting `--relu-bg`, `--relu-surface`, `--relu-panel`, `--relu-ink`, `--relu-muted`, `--relu-accent`, `--relu-rule`, `--relu-mono`, or `--relu-font` on the mounted container.
 
 ## Bring your own definition
 
