@@ -1,6 +1,6 @@
 # Integrate: use the same machine in Node and the browser
 
-From a source checkout, `npm ci` then `npm pack`. In a separate Node 22+ ESM project, install the tarball with `npm install /path/to/relu-trace-0.1.0.tgz`. The code below uses TypeScript; JavaScript consumers can use the same exports without the type-only import and annotations.
+In a Node 22+ ESM project, run `npm install relu-trace`. The code below uses TypeScript; JavaScript consumers can use the same exports without the type-only import and annotations.
 
 Save the shared definition as `machine.ts`. The first ReLU increments a counter; the host commits that value and halts because `next` is `null`.
 
