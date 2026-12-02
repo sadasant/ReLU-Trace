@@ -1,5 +1,9 @@
 name: Check
-on: [push, pull_request]
+# Pull requests cover branches, so pushes run only on main; release.yml checks tags itself.
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -21,8 +25,23 @@ jobs:
       - run: npm test
       - run: npm run test:package
       - run: npm audit --audit-level=high
-  browser:
+  playwright-version:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: echo "version=$(jq -er '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: playwright-version
+    runs-on: ubuntu-24.04
+    # Playwright's image ships the browsers and their system packages, so nothing is installed per run.
+    # Its tag follows the version in package-lock.json, because the browsers must match @playwright/test.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
+      options: --user 1001
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -35,5 +54,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run test:e2e -- --project=${{ matrix.engine }}
