@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, rm } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readdir, rm } from 'node:fs/promises';
 
 const atRoot = path => new URL(`../${path}`, import.meta.url);
 // Pages serves everything inside site/, including any files left by a prior build.
@@ -14,4 +14,5 @@ for (const file of await readdir(atRoot('dist'), { withFileTypes: true })) {
   }
 }
 await copyFile(atRoot('examples/machines.mjs'), atRoot('site/examples/machines.mjs'));
+await cp(atRoot('playground/fonts'), atRoot('site/fonts'), { recursive: true });
 console.log('Static playground built in site/');
