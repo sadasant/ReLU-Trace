@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <meta name="description" content="Step actual ReLU state machines, inspect weighted activations, and replay a changed decision.">
   <title>ReLU Trace — Machine Workbench</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c261b'/%3E%3Cpath d='M5 23h10L26 10' stroke='%23c6f57b' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23090a09'/%3E%3Cpath d='M5 22.6C9 22.2 12 23 15.4 22.4C19 18 22.6 14 26.6 9.4' stroke='%23e9e7df' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+  <link rel="preload" href="./fonts/NothingYouCouldDo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
     { "imports": { "relu-trace": "./dist/index.js", "relu-trace/browser": "./dist/browser.js" } }
@@ -13,54 +15,73 @@
   <script type="module" src="./main.mjs"></script>
 </head>
 <body>
-  <header class="top frame">
-    <a class="brand" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h7l8-10"/></svg> ReLU Trace</a>
-    <nav aria-label="Resources"><a href="#how">How it works</a><a href="https://github.com/sadasant/ReLU-Trace">GitHub ↗</a></nav>
-  </header>
-  <main class="frame">
-    <section class="hero" aria-labelledby="headline">
-      <div>
-        <p class="eyebrow"><span></span> MACHINE WORKBENCH <b> / </b> V0.1</p>
-        <h1 id="headline">A browser debugger for<br class="wide"> hand-built <em>ReLU state machines.</em></h1>
-        <p class="intro">Step the real circuit. Inspect the numbers behind a decision. Replay with one signal changed and see exactly what follows.</p>
-      </div>
-      <svg class="schematic" aria-hidden="true" viewBox="0 0 280 168" fill="none">
-        <defs><pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M 14 0 L 0 0 0 14" stroke="#303b32" stroke-width="1"/></pattern></defs>
-        <rect width="280" height="168" rx="8" fill="url(#grid)"/>
-        <path d="M28 126h224M112 28v126" stroke="#526456" stroke-dasharray="4 5"/>
-        <path d="M28 126h84l98-91" stroke="#c6f57b" stroke-width="2.5" stroke-linecap="round"/>
-        <circle cx="112" cy="126" r="5" fill="#121813" stroke="#c6f57b" stroke-width="2"/>
-        <circle cx="210" cy="35" r="4" fill="#c6f57b"/>
-        <text x="147" y="151" fill="#a5baa9">max(0, z)</text>
-      </svg>
-    </section>
-    <section aria-labelledby="workbench">
-      <div class="section-head"><h2 id="workbench">Playground</h2><span>01–04 / EXAMPLE MACHINES + CUSTOM JSON</span></div>
-      <div id="examples" role="group" aria-label="Example machines"></div>
-      <div class="example-intro"><div><p class="eyebrow" id="tag">01 / Control flow</p><h3 id="machine">Pointer chase</h3><p id="description"></p></div><p class="hint" id="hint"></p></div>
-      <div id="custom-panel" class="custom-panel" hidden>
-        <div class="custom-head">
-          <label for="custom-json">Machine JSON (<code>{ machine, initial, limit }</code>)</label>
-          <div class="custom-actions">
-            <button id="custom-seed" type="button">Reset to template</button>
-            <button id="custom-load" class="primary" type="button">Load machine</button>
-          </div>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="shell">
+    <nav class="site-nav" aria-label="Main">
+      <a class="hand-link" href="https://sadas.at/"><svg class="pencil" viewBox="0 0 28 16" aria-hidden="true"><path d="M26 8.6 C18 8.1 10 8.5 3 8.1 M9 2.6 L2.6 8.1 L9.2 13.6"/></svg>sadasant</a>
+      <a class="hand-link" href="https://github.com/sadasant/ReLU-Trace">GitHub<svg class="pencil" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8 C10 8.5 18 7.8 25 8.3 M19 2.6 L25.5 8.3 L19.2 13.6"/></svg></a>
+    </nav>
+    <main id="content" tabindex="-1">
+      <header class="index-heading">
+        <div>
+          <h1 id="headline">ReLU Trace</h1>
+          <svg class="heading-underline" viewBox="0 0 410 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 16 C95 11 274 14 402 5"/></svg>
+          <p>A browser debugger for hand-built ReLU state machines.</p>
         </div>
-        <textarea id="custom-json" rows="12" spellcheck="false"></textarea>
-        <p id="custom-error" class="custom-error" role="alert" hidden></p>
-      </div>
-      <div id="debugger"></div>
-      <noscript>Enable JavaScript to run the debugger.</noscript>
-    </section>
-    <section class="how" id="how" aria-labelledby="how-title">
-      <p class="eyebrow">THE MENTAL MODEL</p><h2 id="how-title">One tick, three things to look at.</h2>
-      <div class="principles">
-        <div><h3>01 / Read the old state</h3><p>Registers hold named values. RAM is indexed storage. Both supply inputs to a tick before anything gets updated.</p></div>
-        <div><h3>02 / Inspect the activation</h3><p>Multiply each input by its weight, add a bias, and keep the result if it’s positive. The trace shows the values that actually went into the calculation.</p></div>
-        <div><h3>03 / Compare what changed</h3><p>Replay from the same starting state with one output forced to zero. Compare the next instruction and committed writes, not just the final answer.</p></div>
-      </div>
-    </section>
-  </main>
-  <footer class="frame">ReLU Trace <span>Local execution · No telemetry</span></footer>
+        <svg class="relu-sketch" viewBox="0 0 262 200" aria-hidden="true">
+          <path class="axis" pathLength="1" d="M12 151 C58 149 96 153 141 150 S214 148 250 151 M243 145 L251 151 L243 157"/>
+          <path class="axis" pathLength="1" d="M117 190 C119 152 115 118 118 82 S116 38 118 12 M112 20 L118 11 L124 19"/>
+          <path class="curve flat" pathLength="1" d="M22 147 C48 149 70 146 92 148 S108 147 117 148"/>
+          <path class="curve rise" pathLength="1" d="M117 148 C131 133 147 118 162 101 S198 62 229 30"/>
+          <path class="hinge" pathLength="1" d="M112 146C113 143 117 142 120 143C123 144 124 148 123 151C121 154 116 155 113 152C111 150 111 147 113 144"/>
+          <path class="arrow" pathLength="1" d="M74 96 Q88 114 105 134 M105.4 134.4 L96.6 132.2 M105.4 134.4 L104.6 125.4"/>
+          <text class="label label-kink" x="30" y="88">z = 0</text>
+          <text class="label label-rule" x="152" y="182">max(0, z)</text>
+        </svg>
+      </header>
+      <p class="lead">Step the real circuit. Inspect the numbers behind a decision. Replay with one signal changed and see exactly what follows.</p>
+
+      <section class="workbench" aria-labelledby="workbench">
+        <h2 class="section-heading" id="workbench">Playground</h2>
+        <svg class="section-track" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9 L4 31 M4 21 Q90 17 238 21"/></svg>
+        <div id="examples" role="group" aria-label="Example machines"></div>
+        <div class="example-intro">
+          <div>
+            <h3 id="machine">Pointer chase</h3>
+            <p class="row-summary" id="description"></p>
+            <p class="row-meta" id="tag">01 / Control flow</p>
+          </div>
+          <p class="gloss" id="hint"></p>
+        </div>
+        <div id="custom-panel" class="custom-panel" hidden>
+          <div class="custom-head">
+            <label for="custom-json">Machine JSON <code>{ machine, initial, limit }</code></label>
+            <div class="custom-actions">
+              <button id="custom-seed" type="button">Reset to template</button>
+              <button id="custom-load" type="button">Load machine</button>
+            </div>
+          </div>
+          <textarea id="custom-json" rows="12" spellcheck="false"></textarea>
+          <p id="custom-error" class="custom-error" role="alert" hidden></p>
+        </div>
+        <div id="debugger"></div>
+        <noscript>Enable JavaScript to run the debugger.</noscript>
+      </section>
+
+      <section class="how" id="how" aria-labelledby="how-title">
+        <h2 class="section-heading" id="how-title">One tick, three things to look at.</h2>
+        <svg class="section-track" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9 L4 31 M4 21 Q90 17 238 21"/></svg>
+        <ol class="principles">
+          <li><h3>Read the old state</h3><p class="row-summary">Registers hold named values. RAM is indexed storage. Both supply inputs to a tick before anything gets updated.</p></li>
+          <li><h3>Inspect the activation</h3><p class="row-summary">Multiply each input by its weight, add a bias, and keep the result if it’s positive. The trace shows the values that actually went into the calculation.</p></li>
+          <li><h3>Compare what changed</h3><p class="row-summary">Replay from the same starting state with one output forced to zero. Compare the next instruction and committed writes, not just the final answer.</p></li>
+        </ol>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <p><span aria-hidden="true">𝙳☈</span> Daniel Rodríguez</p>
+      <div class="footer-links"><span>Local execution · No telemetry</span><a href="https://www.npmjs.com/package/relu-trace">npm</a><a href="https://github.com/sadasant/ReLU-Trace/blob/main/LICENSE">MIT</a></div>
+    </footer>
+  </div>
 </body>
 </html>
