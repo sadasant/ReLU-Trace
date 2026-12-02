@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareTick, createSession, defineMachine, greaterThan, parseMachine, relu } from 'relu-trace';
+import { compareTick, createSession, defineMachine, greaterThan, MAX_BANK_SIZE, parseMachine, relu, ReluTraceError } from 'relu-trace';
 import { examples } from '../examples/machines.mjs';
 
 test('pointer chase matches a plain reference on each real tick and records pre-tick contributions', () => {
@@ -130,4 +130,293 @@ test('portable JSON rejects malformed fields before execution and names their lo
 
   const fromJSON = parseMachine(JSON.parse(raw));
   assert.equal(createSession(fromJSON, initial, { limit }).step().transition.next, 'follow');
+});
+
+test('strict validation rejects unknown keys and normalizes -0 across machine fields', () => {
+  const { machine, initial, limit } = examples.chase;
+  const withTopExtra = { ...structuredClone(machine), extra: true };
+  assert.throws(
+    () => parseMachine(withTopExtra),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /unexpected property extra/.test(err.message),
+  );
+
+  const withInstructionTypo = structuredClone(machine);
+  withInstructionTypo.instructions.follow.write = [];
+  assert.throws(
+    () => parseMachine(withInstructionTypo),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /instructions\.follow: unexpected property write/.test(err.message),
+  );
+
+  const withGateExtra = structuredClone(machine);
+  withGateExtra.instructions.follow.gates[0].activation = 'relu';
+  assert.throws(
+    () => parseMachine(withGateExtra),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /gates\[0\]: unexpected property activation/.test(err.message),
+  );
+
+  assert.throws(
+    () => createSession(machine, { ...initial, extra: 1 }, { limit }),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /Snapshot: unexpected property extra/.test(err.message),
+  );
+
+  const negZero = parseMachine({
+    version: 1,
+    entry: 'a',
+    registers: { r: { min: -0, max: 5 } },
+    banks: { b: { min: -0, max: 5, size: 1 } },
+    instructions: {
+      a: {
+        inputs: { x: 'r' },
+        gates: [{ id: 'g', bias: -0, terms: [{ from: 'x', weight: -0 }] }],
+        next: null,
+      },
+    },
+  });
+  assert.equal(Object.is(negZero.registers.r.min, 0), true);
+  assert.equal(Object.is(negZero.banks.b.min, 0), true);
+  assert.equal(Object.is(negZero.instructions.a.gates[0].bias, 0), true);
+  assert.equal(Object.is(negZero.instructions.a.gates[0].terms[0].weight, 0), true);
+
+  const tick = createSession(negZero, { instruction: 'a', registers: { r: -0 }, ram: { b: [-0] } }, { limit: 1 }).step();
+  assert.equal(Object.is(tick.gates[0].bias, 0), true);
+  assert.equal(Object.is(tick.gates[0].sum, 0), true);
+  assert.equal(Object.is(tick.gates[0].activation, 0), true);
+});
+
+test('parseMachine and createSession reject non-cloneable, oversized, and malformed options/clamps', () => {
+  const { machine, initial } = examples.chase;
+  assert.throws(
+    () => parseMachine({ ...structuredClone(machine), fn: () => {} }),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR',
+  );
+  assert.throws(
+    () => parseMachine({
+      version: 1,
+      entry: 'a',
+      registers: {},
+      banks: { huge: { min: 0, max: 1, size: MAX_BANK_SIZE + 1 } },
+      instructions: { a: { gates: [], next: null } },
+    }),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /banks\.huge\.size/.test(err.message),
+  );
+  assert.throws(
+    () => createSession(machine, initial, undefined),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /Session options must be an object/.test(err.message),
+  );
+  assert.throws(
+    () => createSession(machine, initial, { limit: 0 }),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /Tick limit must be positive/.test(err.message),
+  );
+  assert.throws(
+    () => createSession(machine, initial, { limit: 4, clamp: { tick: 5, instruction: 'follow', signal: 'hasNext' } }),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /Clamp tick is outside/.test(err.message),
+  );
+  assert.throws(
+    () => createSession(machine, initial, { limit: 4, clamp: { tick: 1, instruction: 'follow', signal: 'position' } }),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /Clamp must name a gate/.test(err.message),
+  );
+  assert.throws(
+    () => createSession(machine, initial, { limit: 4, clamp: { tick: 1, instruction: 'follow', signal: 'hasNext', value: 0 } }),
+    err => err instanceof ReluTraceError && err.code === 'VALIDATION_ERROR' && /Clamp: unexpected property value/.test(err.message),
+  );
+});
+
+test('starting already halted does not execute ticks and reports halt status', () => {
+  const { machine, initial, limit } = examples.chase;
+  const halted = createSession(machine, { ...initial, instruction: null }, { limit });
+  assert.equal(halted.status, 'halt');
+  assert.equal(halted.ticks, 0);
+  assert.equal(halted.error, undefined);
+  assert.equal(halted.errorCode, undefined);
+  assert.equal(halted.step(), undefined);
+  assert.deepEqual(halted.run({ trace: true }), []);
+});
+
+test('multiple writes to the same cell commit in order, record pre-tick before, and preserve unchanged writes', () => {
+  const machine = defineMachine(
+    { addr: { min: 0, max: 3 }, first: { min: 0, max: 9 }, second: { min: 0, max: 9 } },
+    { mem: { min: 0, max: 9, size: 4 } },
+    {
+      writeTwice: {
+        inputs: { addr: 'addr', first: 'first', second: 'second' },
+        gates: [],
+        writes: [
+          { bank: 'mem', address: 'addr', value: 'first' },
+          { bank: 'mem', address: 'addr', value: 'second' },
+        ],
+        next: null,
+      },
+    },
+    'writeTwice',
+  );
+  const session = createSession(
+    machine,
+    { instruction: 'writeTwice', registers: { addr: 1, first: 5, second: 7 }, ram: { mem: [0, 5, 0, 0] } },
+    { limit: 2 },
+  );
+  const tick = session.step();
+  assert.equal(tick.outcome, 'committed');
+  assert.deepEqual(tick.transition.writes, [
+    { bank: 'mem', address: 1, before: 5, value: 5 },
+    { bank: 'mem', address: 1, before: 5, value: 7 },
+  ]);
+  assert.deepEqual(session.snapshot().ram.mem, [0, 7, 0, 0]);
+});
+
+test('guarded write with when = 0 skips dynamic address and value range checks', () => {
+  const machine = defineMachine(
+    { badAddr: { min: 0, max: 99 }, badVal: { min: 0, max: 99 }, flag: { min: 0, max: 1 } },
+    { mem: { min: 0, max: 5, size: 2 } },
+    {
+      guarded: {
+        inputs: { badAddr: 'badAddr', badVal: 'badVal', flag: 'flag' },
+        gates: [],
+        writes: [{ bank: 'mem', address: 'badAddr', value: 'badVal', when: 'flag' }],
+        next: null,
+      },
+    },
+    'guarded',
+  );
+  const session = createSession(
+    machine,
+    { instruction: 'guarded', registers: { badAddr: 50, badVal: 50, flag: 0 }, ram: { mem: [1, 2] } },
+    { limit: 2 },
+  );
+  const tick = session.step();
+  assert.equal(tick.outcome, 'committed');
+  assert.deepEqual(tick.transition.writes, []);
+  assert.equal(session.status, 'halt');
+});
+
+test('dynamic runtime errors report distinct errorCode values without mutating state', () => {
+  // 1. Register out of range
+  const regOverflow = defineMachine({ x: { min: 0, max: 2 } }, {}, {
+    inc: { inputs: { x: 'x' }, gates: [relu('y', 1, { x: 1 })], set: { x: 'y' }, next: null },
+  }, 'inc');
+  const regSession = createSession(regOverflow, { instruction: 'inc', registers: { x: 2 }, ram: {} }, { limit: 2 });
+  const regTick = regSession.step();
+  assert.equal(regTick.outcome, 'invalid');
+  assert.equal(regTick.code, 'OUT_OF_RANGE');
+  assert.equal(regSession.errorCode, 'OUT_OF_RANGE');
+  assert.equal(regSession.snapshot().registers.x, 2);
+
+  // 2. RAM write value out of range
+  const ramValOverflow = defineMachine({ v: { min: 0, max: 10 }, a: { min: 0, max: 1 } }, { m: { min: 0, max: 5, size: 2 } }, {
+    w: { inputs: { v: 'v', a: 'a' }, gates: [], writes: [{ bank: 'm', address: 'a', value: 'v' }], next: null },
+  }, 'w');
+  const ramSession = createSession(ramValOverflow, { instruction: 'w', registers: { v: 8, a: 0 }, ram: { m: [0, 0] } }, { limit: 2 });
+  const ramTick = ramSession.step();
+  assert.equal(ramTick.outcome, 'invalid');
+  assert.equal(ramTick.code, 'OUT_OF_RANGE');
+
+  // 3. Product overflow & negative overflow
+  const prodOverflow = defineMachine({ x: { min: -Number.MAX_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER } }, {}, {
+    mul: { inputs: { x: 'x' }, gates: [relu('p', 0, { x: 2 })], next: null },
+  }, 'mul');
+  const posTick = createSession(prodOverflow, { instruction: 'mul', registers: { x: Number.MAX_SAFE_INTEGER }, ram: {} }, { limit: 1 }).step();
+  assert.equal(posTick.outcome, 'invalid');
+  assert.equal(posTick.code, 'ARITHMETIC_OVERFLOW');
+  const negTick = createSession(prodOverflow, { instruction: 'mul', registers: { x: Number.MIN_SAFE_INTEGER }, ram: {} }, { limit: 1 }).step();
+  assert.equal(negTick.outcome, 'invalid');
+  assert.equal(negTick.code, 'ARITHMETIC_OVERFLOW');
+
+  // 4. Invalid address and invalid condition codes
+  const invAddrSession = createSession(examples.invalid.machine, examples.invalid.initial, { limit: 2 });
+  const invAddrTick = invAddrSession.step();
+  assert.equal(invAddrTick.outcome, 'invalid');
+  assert.equal(invAddrTick.code, 'INVALID_ADDRESS');
+
+  const badCond = defineMachine({ c: { min: 0, max: 5 } }, {}, {
+    branch: { inputs: { c: 'c' }, gates: [], next: { test: 'c', yes: null, no: null } },
+  }, 'branch');
+  const badCondTick = createSession(badCond, { instruction: 'branch', registers: { c: 2 }, ram: {} }, { limit: 1 }).step();
+  assert.equal(badCondTick.outcome, 'invalid');
+  assert.equal(badCondTick.code, 'INVALID_CONDITION');
+});
+
+test('greaterThan with identical signal names always yields 0', () => {
+  const machine = defineMachine({ x: { min: -9, max: 9 } }, {}, {
+    self: { inputs: { x: 'x' }, gates: greaterThan('gt', 'x', 'x'), next: { test: 'gt', yes: 'self', no: null } },
+  }, 'self');
+  for (const x of [-5, 0, 7]) {
+    const tick = createSession(machine, { instruction: 'self', registers: { x }, ram: {} }, { limit: 2 }).step();
+    assert.equal(tick.branch.value, 0);
+  }
+});
+
+test('session detaches from later mutations to definition, initial snapshot, and returned snapshots', () => {
+  const machine = structuredClone(examples.chase.machine);
+  const initial = structuredClone(examples.chase.initial);
+  const session = createSession(machine, initial, { limit: examples.chase.limit });
+  machine.instructions.follow.next = null;
+  initial.registers.position = 7;
+  initial.ram.pointers[1] = 0;
+  const snap0 = session.snapshot();
+  snap0.registers.position = 0;
+  snap0.ram.pointers[1] = 0;
+
+  const tick = session.step();
+  assert.equal(tick.outcome, 'committed');
+  assert.equal(tick.transition.next, 'follow');
+  assert.equal(session.snapshot().registers.position, 4);
+});
+
+test('compareTick handles write-count mismatches, register diffs, no-op reference entries, and invalid outcomes', () => {
+  const baseTrace = {
+    tick: 1,
+    instruction: 'step',
+    inputs: [],
+    reads: [],
+    gates: [],
+    outcome: 'committed',
+    transition: {
+      next: 'step',
+      changes: { b: { before: 0, value: 2 } },
+      writes: [{ bank: 'm', address: 0, before: 0, value: 1 }],
+    },
+  };
+
+  // Extra expected write
+  assert.deepEqual(
+    compareTick({ next: 'step', changes: { b: { before: 0, value: 2 } }, writes: [
+      { bank: 'm', address: 0, before: 0, value: 1 },
+      { bank: 'm', address: 1, before: 0, value: 2 },
+    ] }, baseTrace),
+    { field: 'RAM write 2', expected: 'm[1] ← 2', actual: 'No write' },
+  );
+
+  // Missing expected write
+  assert.deepEqual(
+    compareTick({ next: 'step', changes: { b: { before: 0, value: 2 } }, writes: [] }, baseTrace),
+    { field: 'RAM write 1', expected: 'No write', actual: 'm[0] ← 1' },
+  );
+
+  // No-op register change in expected is ignored rather than flagged as a mismatch
+  assert.equal(
+    compareTick({
+      next: 'step',
+      changes: { a: { before: 5, value: 5 }, b: { before: 0, value: 2 } },
+      writes: [{ bank: 'm', address: 0, before: 0, value: 1 }],
+    }, baseTrace),
+    undefined,
+  );
+
+  // Register diff sorted alphabetically
+  assert.deepEqual(
+    compareTick({
+      next: 'step',
+      changes: { z: { before: 0, value: 9 }, a: { before: 0, value: 1 }, b: { before: 0, value: 3 } },
+      writes: [{ bank: 'm', address: 0, before: 0, value: 1 }],
+    }, baseTrace),
+    { field: 'Register a', expected: '1', actual: 'Unchanged' },
+  );
+
+  // Invalid outcome
+  assert.deepEqual(
+    compareTick({ next: null, changes: {}, writes: [] }, {
+      tick: 1, instruction: 'step', inputs: [], reads: [], gates: [],
+      outcome: 'invalid', error: 'boom', code: 'OUT_OF_RANGE',
+    }),
+    { field: 'Outcome', expected: 'Committed', actual: 'boom' },
+  );
 });
