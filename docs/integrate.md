@@ -62,7 +62,7 @@ The page shows `{"count":2}` before the first tick and `{"count":3}` after it. W
 
 To ask what one activation was responsible for, pass `clamp: { tick, instruction, signal }`. The result is the run with that gate's output held at zero on that tick, `run.original` is the run without it, and `run.firstDifference` names the first tick and field where the two differ. For an app that already runs a machine, pass a copy from your session's `snapshot()` at the point you want to investigate; your live app's clocks and memory are not touched.
 
-The package draws nothing. [The panel guide](panel.md) covers a ready-made inspector you can copy into your project: the panel the playground mounts, in one file with no dependencies.
+The package draws nothing. [The panel guide](panel.md) covers a ready-made inspector you can copy into your project, in one file with no dependencies.
 
 ## Bring your own definition
 

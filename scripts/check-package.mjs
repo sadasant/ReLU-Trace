@@ -28,7 +28,7 @@ try {
   copyFileSync(join(repo, 'examples/machines.mjs'), join(consumer, 'machines.mjs'));
   copyFileSync(join(repo, 'examples/inspector-panel.mjs'), join(consumer, 'inspector-panel.mjs'));
   copyFileSync(join(repo, 'e2e/consumer/trace.mjs'), join(consumer, 'trace.mjs'));
-  copyFileSync(join(repo, 'e2e/consumer/index.html'), join(consumer, 'index.html'));
+  for (const page of ['index.html', 'panel.html']) copyFileSync(join(repo, 'e2e/consumer', page), join(consumer, page));
   const traces = execFileSync(process.execPath, ['--input-type=module', '-e', 'import { traces } from "./trace.mjs"; console.log(JSON.stringify(traces()));'], { cwd: consumer });
   writeFileSync(join(consumer, 'node-traces.json'), traces);
 

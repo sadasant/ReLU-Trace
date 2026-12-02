@@ -2,6 +2,19 @@
 
 All notable changes to `relu-trace` are documented in this file.
 
+## [Unreleased]
+
+The package is unchanged. The playground is redrawn.
+
+### Changed
+- The playground opens with what a ReLU state machine is and why it needs a debugger, then a map of six places, each named for what it teaches, and one notebook page that holds the place being looked at.
+- A new first place, One ReLU, is a single gate with a dot to drag across zero.
+- A machine is drawn as a circle built on `inspect`: ticks on the outer band, the tick's gates as named diamonds on the ring, memory in the middle. The controls are part of the drawing: pressing a gate picks it, and pressing it again holds it at zero. Every action says what it changed.
+- Each place has a tutorial, open by default, that the reader performs: a sentence asks for one press, only that mark can be pressed, and the press moves on. Its chapters are the three things to look at. It ends with a task that the page checks with `inspect`.
+- Comparisons are drawn: the original run beside the held one, the reference's value pencilled over the cell that differs, and a wall on the band where the tick budget ends.
+- The page fits one screen at every step, on a phone and on a desktop.
+- The playground no longer mounts `examples/inspector-panel.mjs`. That file is unchanged and still tested against the installed package.
+
 ## [0.2.0] - 2026-12-02
 
 The package is now headless: it runs and inspects machines and draws nothing. The inspector panel moved out of the package into an example file.

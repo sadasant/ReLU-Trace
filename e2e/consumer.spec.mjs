@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const consumerPort = Number(process.env.PLAYWRIGHT_CONSUMER_PORT ?? 4174);
+// Everything here runs against the packed and installed package, served from test-site/consumer.
 const consumerURL = `http://127.0.0.1:${consumerPort}/`;
+const panelURL = example => `${consumerURL}panel.html?example=${example}`;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const comparison = page => page.getByRole('status').filter({ hasText: /REFERENCE|CLAMP/ });
 
-test('steps, selects a signal, clamps a branch, clears clamp, and runs to end', async ({ page }) => {
-  await page.goto('/');
+test('the example panel steps, selects a signal, clamps a branch, clears clamp, and runs to end', async ({ page }) => {
+  await page.goto(panelURL('chase'));
   await expect(page.getByText('Tick 0 / 6', { exact: true })).toBeVisible();
   await expect(button(page, 'Pause')).toBeDisabled();
   await button(page, 'Step').click();
@@ -41,9 +43,8 @@ test('steps, selects a signal, clamps a branch, clears clamp, and runs to end', 
   await expect(finalState).toContainText('1 · 4 · 2 · 0 · 0 · 0 · 0 · 0');
 });
 
-test('keeps pause, budget, invalid and reference mismatch distinct', async ({ page }) => {
-  await page.goto('/');
-  await button(page, 'Pointer cycle').click();
+test('the example panel keeps pause, budget, invalid and reference mismatch distinct', async ({ page }) => {
+  await page.goto(panelURL('cycle'));
   await button(page, 'Run').click();
   await expect(page.getByText('Running', { exact: true })).toBeVisible();
   await button(page, 'Pause').click();
@@ -59,42 +60,20 @@ test('keeps pause, budget, invalid and reference mismatch distinct', async ({ pa
   await expect(at).toHaveText('Tick 6 / 6');
   await expect(page.getByRole('region', { name: 'Session state after tick 6' })).toContainText('1 · 4 · 2 · 1 · 4 · 2');
 
-  await button(page, 'Invalid pointer').click();
+  await page.goto(panelURL('invalid'));
   await button(page, 'Step').click();
   await expect(page.getByText('Invalid', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Tick trace' })).toContainText('address 7 is outside [0, 4]. No changes committed.');
   await expect(page.getByRole('region', { name: 'Session state after tick 1' })).toContainText('0 · 0 · 0 · 0 · 0 · 0 · 0 · 0');
 
-  await button(page, 'Shortest-path relaxation').click();
+  await page.goto(panelURL('relax'));
   await button(page, 'Step').click();
   await expect(comparison(page)).toContainText('RAM write 2: predecessor[1] ← 2 → predecessor[1] ← 0');
   await expect(page.getByRole('region', { name: 'Tick trace' })).toContainText('12 → 6');
 });
 
-test('loads custom JSON with inline validation errors and expands RAM banks past 16 cells', async ({ page }) => {
-  await page.goto('/');
-  await button(page, 'Custom JSON').click();
-  const editor = page.locator('#custom-json');
-  await expect(editor).toBeVisible();
-
-  // Invalid unknown key is reported inline with its path.
-  await editor.fill(JSON.stringify({
-    machine: {
-      version: 1,
-      entry: 'a',
-      registers: { x: { min: 0, max: 1 } },
-      banks: {},
-      instructions: { a: { gates: [], next: null, write: [] } },
-    },
-    initial: { instruction: 'a', registers: { x: 0 }, ram: {} },
-    limit: 4,
-  }));
-  await button(page, 'Load machine').click();
-  await expect(page.getByRole('alert')).toContainText('instructions.a: unexpected property write');
-
-  // Valid custom machine with 20 RAM cells expands beyond the 16-cell preview.
-  const cells = Array.from({ length: 20 }, (_, i) => i);
-  await editor.fill(JSON.stringify({
+test('the example panel expands RAM banks past 16 cells', async ({ page }) => {
+  const load = {
     machine: {
       version: 1,
       entry: 'noop',
@@ -102,11 +81,10 @@ test('loads custom JSON with inline validation errors and expands RAM banks past
       banks: { big: { min: 0, max: 30, size: 20 } },
       instructions: { noop: { gates: [], next: null } },
     },
-    initial: { instruction: 'noop', registers: {}, ram: { big: cells } },
+    initial: { instruction: 'noop', registers: {}, ram: { big: Array.from({ length: 20 }, (_, i) => i) } },
     limit: 2,
-  }));
-  await button(page, 'Load machine').click();
-  await expect(page.getByRole('alert')).toBeHidden();
+  };
+  await page.goto(`${consumerURL}panel.html?load=${encodeURIComponent(JSON.stringify(load))}`);
   const stateRegion = page.getByRole('region', { name: 'Session state after tick 0' });
   await expect(stateRegion).toContainText('… (20 cells)');
   await expect(stateRegion).not.toContainText('19');
@@ -203,17 +181,4 @@ test('reads --relu-* theme tokens set on the container', async ({ page }) => {
   await expect(inspector).toHaveCSS('background-color', 'rgb(19, 24, 21)');
   await page.locator('#panel').evaluate(node => node.style.setProperty('--relu-bg', 'rgb(1, 2, 3)'));
   await expect(inspector).toHaveCSS('background-color', 'rgb(1, 2, 3)');
-});
-
-test('the playground never scrolls sideways, from a small phone to a desktop', async ({ page }) => {
-  for (const width of [320, 768, 1280]) {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
-    for (const name of ['Pointer chase', 'Shortest-path relaxation', 'Invalid pointer', 'Custom JSON']) {
-      await button(page, name).click();
-      if (name !== 'Custom JSON') await button(page, 'Step').click();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow, `${name} at ${width}px`).toBeLessThanOrEqual(0);
-    }
-  }
 });
