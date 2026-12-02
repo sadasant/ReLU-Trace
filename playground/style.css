@@ -17,13 +17,13 @@ button { font: inherit; cursor: pointer; border: 0; background: none; padding: 0
 :focus-visible { outline: 1px solid var(--ink); outline-offset: 6px; }
 main:focus { outline: none; }
 ::selection { color: var(--paper); background: var(--ink); }
-.skip-link { position: fixed; z-index: 50; top: -100px; left: 24px; background: var(--ink); color: var(--paper); padding: 12px 20px; font-family: var(--mono); }
+.skip-link { position: absolute; z-index: 50; top: -100px; left: 24px; background: var(--ink); color: var(--paper); padding: 12px 20px; font-family: var(--mono); }
 .skip-link:focus { top: 12px; }
 
 /* Pencil strokes. The sketch draws once on arrival, without script. */
-.pencil, .heading-underline, .section-track, .relu-sketch { display: block; overflow: visible; fill: none; stroke: var(--stroke); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+.pencil, .heading-underline, .section-track, .relu-sketch, .example-sketch svg, .step-glyph { display: block; overflow: visible; fill: none; stroke: var(--stroke); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
 .pencil { display: inline-block; flex: none; width: 1.1em; height: .65em; stroke: currentColor; }
-.heading-underline path, .relu-sketch path { stroke-dasharray: 1 2; animation: draw 900ms cubic-bezier(.45, 0, .25, 1) both; }
+.heading-underline path, .relu-sketch path, .example-sketch path { stroke-dasharray: 1 2; animation: draw 900ms cubic-bezier(.45, 0, .25, 1) both; }
 @keyframes draw { from { stroke-dashoffset: 1.01; } }
 @keyframes appear { from { opacity: 0; } }
 .hand-link { display: inline-flex; align-items: center; gap: .35em; min-height: 44px; font-family: var(--hand); text-decoration: none; }
@@ -46,23 +46,33 @@ main:focus { outline: none; }
 .relu-sketch .label { fill: var(--pencil); stroke: none; font: 19px var(--hand); animation: appear 500ms 2300ms both; }
 .lead { max-width: 60ch; color: var(--secondary-ink); font-size: 21px; }
 
-.workbench, .how { margin-top: 56px; }
+.workbench, .how, .use { margin-top: 56px; }
 .section-heading { color: var(--pencil); font: 27px/1.4 var(--hand); }
 .section-track { width: 150px; max-width: 100%; height: 20px; margin: 4px 0 8px; opacity: .45; }
 .section-track path { vector-effect: non-scaling-stroke; }
 
 /* The machines are a handwritten row; a pencil underline marks the open one. */
-#examples { display: flex; flex-wrap: wrap; gap: 0 28px; margin: 8px 0 16px; }
-#examples button { min-height: 44px; padding: 0 0 8px; color: var(--pencil); font: 23px/1.45 var(--hand); }
-#examples button:hover { color: var(--ink); }
-#examples button[aria-pressed="true"] { color: var(--ink); background: var(--sketch-rule) left bottom / 100% 7px no-repeat; }
+#examples { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 8px 0 16px; }
+#examples button { min-height: 44px; padding: 0 0 8px; color: var(--pencil); font: 22px/1.45 var(--hand); background: var(--sketch-rule) left bottom / 0 7px no-repeat; transition: color 150ms, background-size 200ms ease-out; }
+#examples button:hover { color: var(--ink); background-size: 100% 7px; }
+#examples button[aria-pressed="true"] { color: var(--ink); background-size: 100% 7px; }
 
-/* Printed description, handwritten gloss in the margin. */
-.example-intro { display: grid; grid-template-columns: minmax(0, 1fr) 29%; gap: 0 34px; align-items: start; margin-bottom: 32px; }
-.example-intro h3, .principles h3 { font: 30px/1.45 var(--hand); }
+/* Printed description, a handwritten gloss under it, and a pencil drawing of the machine's memory beside them. */
+.example-intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 40px; align-items: center; margin-bottom: 32px; }
+.example-intro h3, .principles h3, .guides h3 { font: 30px/1.45 var(--hand); }
 .row-summary { max-width: 60ch; margin-top: 12px; color: var(--secondary-ink); font: 18px/1.6 var(--reading); }
 .row-meta { margin-top: 10px; color: var(--pencil); font: 12px/1.8 var(--mono); text-transform: uppercase; letter-spacing: .065em; }
-.gloss { padding-left: 23px; margin-top: 20px; color: #d4d2c8; font: 21px/1.45 var(--hand); text-wrap: pretty; background: var(--gloss-hook) left top / 19px 16px no-repeat; transform: rotate(-2deg); }
+.gloss { max-width: 46ch; padding-left: 23px; margin-top: 22px; color: #d4d2c8; font: 21px/1.45 var(--hand); text-wrap: pretty; background: var(--gloss-hook) left top / 19px 16px no-repeat; transform: rotate(-1deg); transform-origin: left center; }
+.example-sketch { max-width: 100%; }
+.example-sketch:empty { display: none; }
+.example-sketch svg { max-width: 100%; height: auto; }
+.example-sketch path { animation-duration: 450ms; animation-delay: calc(var(--order, 0) * 130ms + 100ms); }
+.example-sketch .faint { stroke: var(--faint); }
+.example-sketch .ghost { stroke: var(--pencil); opacity: .6; animation: appear 400ms calc(var(--order, 0) * 130ms + 100ms) both; }
+.example-sketch .hop, .example-sketch .on { stroke: var(--ink); stroke-width: 1.4; }
+.example-sketch text { stroke: none; fill: var(--ink); font: 19px var(--hand); text-anchor: middle; animation: appear 400ms calc(var(--order, 0) * 130ms + 100ms) both; }
+.example-sketch text.note { fill: var(--pencil); font-size: 17px; }
+.example-sketch text.off { fill: var(--pencil); }
 
 .custom-panel { margin-bottom: 32px; }
 .custom-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; }
@@ -82,14 +92,30 @@ main:focus { outline: none; }
 noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 
 .principles { list-style: none; padding: 0; margin: 12px 0 0; counter-reset: step; }
-.principles li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 22px; padding: 14px 0 22px; counter-increment: step; }
-.principles li::before { content: counter(step); grid-row: span 2; color: var(--pencil); font: 30px/1.45 var(--hand); }
+.principles { max-width: 760px; }
+.principles li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 22px; padding: 14px 0 22px; }
+.step-glyph { grid-row: span 2; width: 56px; height: auto; margin-top: 2px; stroke: var(--pencil); opacity: .9; }
+.step-glyph .ink { stroke: var(--ink); stroke-width: 1.5; }
+.step-glyph .dashed { stroke-dasharray: 3 3.4; }
 .principles .row-summary { grid-column: 2; margin-top: 4px; }
+
+.install { overflow-x: auto; margin: 12px 0 8px; padding: 22px 0; color: var(--ink); background: var(--sketch-rule) left top / 100% 10px no-repeat, var(--sketch-rule) left bottom / 100% 10px no-repeat; font: 17px/1.7 var(--mono); }
+.install code { font: inherit; }
+.install code::before { content: "$ "; color: var(--pencil); }
+.guides { list-style: none; padding: 0; margin: 0; max-width: 760px; }
+.guides li { padding: 14px 0 12px; }
+/* A faint pencil underline keeps links identifiable, as in the writing archive. */
+.pencil-link { padding-bottom: 6px; text-decoration: none; background: var(--sketch-rule) left bottom / 100% 7px no-repeat; }
+.pencil-link:hover { background-size: 100% 11px; }
+.hand-link:hover { text-decoration: underline; text-decoration-color: var(--pencil); }
 
 .site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin-top: 64px; padding: 24px 0 40px; color: var(--pencil); font: 11px/1.8 var(--mono); }
 .footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-.footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.footer-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-inline: -8px; }
 
+@media (max-width: 900px) {
+  .example-intro { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 720px) {
   body { font-size: 18px; }
   .shell { width: calc(100% - 40px); }
@@ -102,12 +128,18 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
   .workbench, .how { margin-top: 44px; }
   #examples { gap: 0 22px; }
   #examples button { font-size: 21px; }
-  .example-intro { grid-template-columns: minmax(0, 1fr); }
-  .example-intro h3, .principles h3 { font-size: 26px; }
-  .gloss { margin-top: 16px; transform: rotate(-1deg); }
-  .principles li { grid-template-columns: 34px minmax(0, 1fr); gap: 0 12px; }
+  .example-intro h3, .principles h3, .guides h3 { font-size: 26px; }
+  .gloss { margin-top: 16px; }
+  .principles li { grid-template-columns: 44px minmax(0, 1fr); gap: 0 14px; }
+  .step-glyph { width: 44px; }
+  .install { font-size: 15px; }
+  .site-footer { padding-top: 16px; }
   #debugger { --relu-font: 16px/1.55 var(--reading); --relu-heading-font: 23px/1.3 var(--hand); }
 }
+@media (max-width: 400px) {
+  .footer-links span { flex-basis: 100%; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .heading-underline path, .relu-sketch path, .relu-sketch .label { animation: none; }
+  .heading-underline path, .relu-sketch path, .relu-sketch .label, .example-sketch path, .example-sketch text, .example-sketch .ghost { animation: none; }
+  #examples button { transition: none; }
 }
