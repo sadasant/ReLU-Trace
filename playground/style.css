@@ -21,9 +21,9 @@ main:focus { outline: none; }
 .skip-link:focus { top: 12px; }
 
 /* Pencil strokes. The sketch draws once on arrival, without script. */
-.pencil, .heading-underline, .section-track, .relu-sketch, .example-sketch svg, .step-glyph { display: block; overflow: visible; fill: none; stroke: var(--stroke); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+.pencil, .heading-underline, .section-track, .relu-sketch, .step-glyph { display: block; overflow: visible; fill: none; stroke: var(--stroke); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
 .pencil { display: inline-block; flex: none; width: 1.1em; height: .65em; stroke: currentColor; }
-.heading-underline path, .relu-sketch path, .example-sketch path { stroke-dasharray: 1 2; animation: draw 900ms cubic-bezier(.45, 0, .25, 1) both; }
+.heading-underline path, .relu-sketch path { stroke-dasharray: 1 2; animation: draw 900ms cubic-bezier(.45, 0, .25, 1) both; }
 @keyframes draw { from { stroke-dashoffset: 1.01; } }
 @keyframes appear { from { opacity: 0; } }
 .hand-link { display: inline-flex; align-items: center; gap: .35em; min-height: 44px; font-family: var(--hand); text-decoration: none; }
@@ -44,51 +44,19 @@ main:focus { outline: none; }
 .relu-sketch .hinge { animation-delay: 1700ms; animation-duration: 400ms; }
 .relu-sketch .arrow { stroke: var(--pencil); animation-delay: 2000ms; animation-duration: 500ms; }
 .relu-sketch .label { fill: var(--pencil); stroke: none; font: 19px var(--hand); animation: appear 500ms 2300ms both; }
-.lead { max-width: 60ch; color: var(--secondary-ink); font-size: 21px; }
 
-.workbench, .how, .use { margin-top: 56px; }
+.how, .use { margin-top: 56px; }
 .section-heading { color: var(--pencil); font: 27px/1.4 var(--hand); }
 .section-track { width: 150px; max-width: 100%; height: 20px; margin: 4px 0 8px; opacity: .45; }
 .section-track path { vector-effect: non-scaling-stroke; }
 
-/* The machines are a handwritten row; a pencil underline marks the open one. */
-#examples { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 8px 0 16px; }
-#examples button { min-height: 44px; padding: 0 0 8px; color: var(--pencil); font: 22px/1.45 var(--hand); background: var(--sketch-rule) left bottom / 0 7px no-repeat; transition: color 150ms, background-size 200ms ease-out; }
-#examples button:hover { color: var(--ink); background-size: 100% 7px; }
-#examples button[aria-pressed="true"] { color: var(--ink); background-size: 100% 7px; }
 
-/* Printed description, a handwritten gloss under it, and a pencil drawing of the machine's memory beside them. */
-.example-intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 40px; align-items: center; margin-bottom: 32px; }
-.example-intro h3, .principles h3, .guides h3 { font: 30px/1.45 var(--hand); }
+.principles h3, .guides h3 { font: 30px/1.45 var(--hand); }
 .row-summary { max-width: 60ch; margin-top: 12px; color: var(--secondary-ink); font: 18px/1.6 var(--reading); }
-.row-meta { margin-top: 10px; color: var(--pencil); font: 12px/1.8 var(--mono); text-transform: uppercase; letter-spacing: .065em; }
-.gloss { max-width: 46ch; padding-left: 23px; margin-top: 22px; color: #d4d2c8; font: 21px/1.45 var(--hand); text-wrap: pretty; background: var(--gloss-hook) left top / 19px 16px no-repeat; transform: rotate(-1deg); transform-origin: left center; }
-.example-sketch { max-width: 100%; }
-.example-sketch:empty { display: none; }
-.example-sketch svg { max-width: 100%; height: auto; }
-.example-sketch path { animation-duration: 450ms; animation-delay: calc(var(--order, 0) * 130ms + 100ms); }
-.example-sketch .faint { stroke: var(--faint); }
-.example-sketch .ghost { stroke: var(--pencil); opacity: .6; animation: appear 400ms calc(var(--order, 0) * 130ms + 100ms) both; }
-.example-sketch .hop, .example-sketch .on { stroke: var(--ink); stroke-width: 1.4; }
-.example-sketch text { stroke: none; fill: var(--ink); font: 19px var(--hand); text-anchor: middle; animation: appear 400ms calc(var(--order, 0) * 130ms + 100ms) both; }
-.example-sketch text.note { fill: var(--pencil); font-size: 17px; }
-.example-sketch text.off { fill: var(--pencil); }
 
-.custom-panel { margin-bottom: 32px; }
-.custom-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; }
-.custom-head label { color: var(--pencil); font: 12px/1.8 var(--mono); }
-.custom-head code { color: var(--secondary-ink); font: inherit; }
 .custom-actions { display: flex; flex-wrap: wrap; gap: 0 28px; }
 .custom-actions button { display: inline-flex; align-items: center; min-height: 44px; font: 17px/1.4 var(--reading); text-decoration: underline; text-decoration-color: var(--pencil); }
 #custom-json { display: block; width: 100%; padding: 22px 0; border: 0; color: var(--secondary-ink); background: var(--sketch-rule) left top / 100% 10px no-repeat, var(--sketch-rule) left bottom / 100% 10px no-repeat; font: 14px/1.7 var(--mono); resize: vertical; }
-.custom-error { margin-top: 8px; color: #ffb0a2; font: 13px/1.6 var(--mono); }
-
-/* The inspector reads its theme from these tokens. */
-#debugger {
-  --relu-bg: var(--paper); --relu-surface: var(--paper); --relu-panel: var(--paper); --relu-ink: var(--ink); --relu-muted: var(--pencil);
-  --relu-accent: var(--ink); --relu-rule: var(--faint); --relu-mono: var(--mono); --relu-font: 17px/1.6 var(--reading);
-  --relu-control-font: 13px/1.2 var(--mono); --relu-heading-font: 26px/1.3 var(--hand); --relu-radius: 0px;
-}
 noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 
 .principles { list-style: none; padding: 0; margin: 12px 0 0; counter-reset: step; }
@@ -113,33 +81,343 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 .footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 .footer-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-inline: -8px; }
 
-@media (max-width: 900px) {
-  .example-intro { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 720px) {
   body { font-size: 18px; }
   .shell { width: calc(100% - 40px); }
-  .site-nav { min-height: 64px; font-size: 20px; }
-  .index-heading { grid-template-columns: minmax(0, 1fr); margin: 12px 0 24px; }
-  .index-heading h1 { font-size: clamp(52px, 16vw, 68px); }
+  .site-nav { min-height: 52px; font-size: 20px; }
+  .index-heading { grid-template-columns: minmax(0, 1fr); margin: 8px 0 14px; }
+  .index-heading h1 { font-size: clamp(48px, 14.5vw, 62px); }
   .index-heading p { font-size: 20px; }
-  .relu-sketch { display: none; }
-  .lead { font-size: 19px; }
-  .workbench, .how { margin-top: 44px; }
-  #examples { gap: 0 22px; }
-  #examples button { font-size: 21px; }
-  .example-intro h3, .principles h3, .guides h3 { font-size: 26px; }
-  .gloss { margin-top: 16px; }
+  .index-heading { position: relative; }
+  .index-heading p { max-width: calc(100% - 108px); }
+  .relu-sketch { position: absolute; right: -4px; bottom: -6px; width: 104px; margin: 0; }
+  .relu-sketch .label { display: none; }
+  .how { margin-top: 44px; }
+  .principles h3, .guides h3 { font-size: 26px; }
   .principles li { grid-template-columns: 44px minmax(0, 1fr); gap: 0 14px; }
   .step-glyph { width: 44px; }
   .install { font-size: 15px; }
   .site-footer { padding-top: 16px; }
-  #debugger { --relu-font: 16px/1.55 var(--reading); --relu-heading-font: 23px/1.3 var(--hand); }
 }
 @media (max-width: 400px) {
   .footer-links span { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .heading-underline path, .relu-sketch path, .relu-sketch .label, .example-sketch path, .example-sketch text, .example-sketch .ghost { animation: none; }
-  #examples button { transition: none; }
+  .heading-underline path, .relu-sketch path, .relu-sketch .label { animation: none; }
 }
+
+/* The playground. Only the notebook palette: paper, ink, pencil, and tints of ink. State is told by line, weight and fill. */
+
+.intro { display: grid; gap: 14px; color: var(--secondary-ink); font-size: 18px; line-height: 1.55; }
+.intro p { max-width: 62ch; }
+/* A paragraph with a small pencil sketch of what it says in the margin beside it. */
+.aside { display: grid; grid-template-columns: minmax(0, 62ch) 132px; gap: 0 36px; align-items: center; }
+.margin-sketch { display: block; width: 132px; height: auto; overflow: visible; fill: none; stroke: var(--pencil); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+.margin-sketch .ink { stroke: var(--ink); stroke-width: 1.4; }
+.margin-sketch text { stroke: none; fill: var(--pencil); font: 12px var(--mono); }
+.margin-sketch text.ink { fill: var(--ink); font-weight: 700; }
+.continue-link { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; margin-top: 14px; color: var(--ink); font: 25px/1.5 var(--hand); text-decoration: none; }
+.continue-link svg { width: 15px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.continue-link:hover span { text-decoration: underline; text-decoration-color: var(--pencil); }
+
+.playground { margin-top: 48px; }
+.playground:focus { outline: none; }
+
+/* Pencil drawings. */
+.ink { display: block; overflow: visible; fill: none; stroke: var(--stroke); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+.ink text { stroke: none; fill: var(--ink); font: 19px var(--hand); }
+.ink text.note { fill: var(--pencil); font-size: 17px; }
+.ink text.small { font-size: 14px; }
+.ink text.off { fill: var(--pencil); }
+.ink text.numeral { fill: var(--pencil); font: 12px var(--mono); }
+.ink text.axis { fill: var(--pencil); font: 11px var(--mono); }
+.ink text.value { fill: var(--ink); font-weight: 700; }
+.ink .on { stroke: var(--ink); stroke-width: 1.4; }
+.ink .seen { fill: rgb(233 231 223 / .14); }
+.ink .faint { stroke: var(--faint); }
+.ink .band { stroke: var(--pencil); opacity: .75; }
+.ink .plan { stroke: var(--pencil); opacity: .5; }
+.ink .hop { stroke: var(--ink); stroke-width: 1.5; }
+.ink .lost { stroke: var(--secondary-ink); stroke-dasharray: .035 .05; }
+.ink .here { stroke: var(--ink); stroke-width: 1.2; }
+.ink .ghost { stroke: var(--pencil); stroke-dasharray: 3 4; }
+.ink .wire { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 1.5 3.5; }
+.ink .faint-ink { stroke: var(--pencil); opacity: .6; }
+.ink .pip { fill: var(--pencil); stroke: none; }
+.ink .guide { stroke: var(--pencil); stroke-dasharray: 2 4; }
+.ink .dot { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
+.ink .dot.hollow { fill: var(--paper); stroke: var(--pencil); stroke-width: 1.5; stroke-dasharray: 2 2.5; }
+.ink .filled { fill: var(--ink); }
+.ink .fresh { stroke-dasharray: 1 2; animation: draw 460ms cubic-bezier(.45, 0, .25, 1) both; }
+/* Anything drawn that can be pressed wears a dotted halo. It brightens under the pointer or the keyboard,
+   and breathes when it is the one thing the tutorial is asking for. */
+.ink .hit { fill: transparent; stroke: none; pointer-events: all; }
+.ink .halo { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 1.5 4; opacity: .38; transition: opacity 150ms; }
+.ink .halo.asked { opacity: .9; stroke-width: 1.3; animation: asked 1500ms ease-in-out infinite; }
+@keyframes asked { 50% { opacity: .3; } }
+.press { cursor: pointer; outline: none; }
+.press:hover .halo, .press:focus-visible .halo { opacity: 1; stroke-dasharray: none; animation: none; }
+.press:active { opacity: .7; }
+
+/* The map: one trail of places above the page. The ring that says "you are here" walks it. */
+.map { margin: 4px 0 0; scroll-margin-top: 6px; }
+.map-figure { width: 100%; max-width: 720px; height: auto; }
+.map .trail { stroke: var(--pencil); stroke-dasharray: 3 6; opacity: .65; }
+.map .pad { fill: var(--paper); stroke: none; }
+.map .glyph { stroke: var(--pencil); stroke-width: 1.2; }
+.map .current .glyph, .map .done .glyph, .map .place:hover .glyph { stroke: var(--ink); }
+.map .place:hover text { fill: var(--ink); }
+.map .tick { stroke: var(--ink); stroke-width: 1.5; }
+/* Labels are backed with paper, so the trail passes behind them. */
+.map .place text, .map .you text { paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; }
+.map .place text { font-size: 17px; }
+.map .you text { font-size: 13px; }
+.map.walking .you { opacity: 0; }
+.map.walking .place { pointer-events: none; }
+
+/* The page: a notebook page, set apart from the rest of the paper. */
+.table { position: relative; margin-top: 6px; padding: 16px 28px 14px 46px; background: rgb(233 231 223 / .035); scroll-margin-top: 6px; transition: min-height 240ms ease; }
+.table::before { content: ""; position: absolute; left: 15px; top: 22px; bottom: 22px; width: 12px; background: radial-gradient(circle at 6px 6px, var(--paper) 3.6px, var(--pencil) 3.9px, var(--pencil) 4.6px, transparent 5px) 0 0 / 12px 34px no-repeat round; opacity: .6; }
+.table-edge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--pencil); stroke-width: 1.15; pointer-events: none; }
+.table-edge path { vector-effect: non-scaling-stroke; }
+.table-edge .second { opacity: .35; }
+/* Walking to another place folds the page's contents away and draws the new machine in. The page keeps its height meanwhile. */
+.fold { transform-origin: top; transition: transform 280ms ease, opacity 220ms ease; }
+.fold-inner { min-width: 0; display: grid; gap: 8px; align-content: start; }
+.table.leaving .fold { transform: scaleY(.04); opacity: 0; }
+.table.arriving .fold { animation: unfold 420ms ease both; }
+@keyframes unfold { from { transform: scaleY(.04); opacity: 0; } }
+.table.arriving .circle-figure .stroke:not(.lost) { stroke-dasharray: 1 2; animation: draw 480ms calc(var(--order, 0) * 55ms + 200ms) cubic-bezier(.45, 0, .25, 1) both; }
+.table-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.table-head h3 { font: 30px/1.3 var(--hand); }
+.about { max-width: 60ch; color: var(--secondary-ink); font: 17px/1.5 var(--reading); }
+.toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--pencil); font: 20px/1.3 var(--hand); }
+.toggle:hover { color: var(--ink); }
+.toggle .pencil { width: .8em; height: .8em; transition: transform 200ms; }
+.toggle[aria-expanded="false"] .pencil { transform: rotate(-90deg); }
+
+.say, .about.goal { max-width: 46ch; min-height: 2.7em; color: var(--ink); font: 23px/1.35 var(--hand); text-wrap: pretty; }
+.about.goal { min-height: 0; }
+.say.said { animation: appear 380ms both; }
+.guide-nav { display: flex; align-items: center; gap: 12px; }
+.where { display: inline-flex; align-items: baseline; gap: 12px; margin-inline: auto; color: var(--pencil); }
+.chapter { font: 17px/1.2 var(--hand); }
+.count { font: 12px/1 var(--mono); white-space: nowrap; }
+/* What the sentence asks the reader to press, with the dotted ring that the mark itself wears. */
+.prompt { flex: 0 1 auto; color: var(--ink); font: 21px/1.15 var(--hand); text-align: right; text-wrap: balance; }
+.prompt:not(:empty)::before { content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .45em; border: 1.5px dotted var(--ink); border-radius: 50%; animation: asked 1500ms ease-in-out infinite; }
+.prompt:empty { display: none; }
+.short { display: none; }
+.nav-link { display: inline-flex; flex: none; align-items: center; gap: .4em; min-height: 44px; padding: 0 2px 6px; color: var(--secondary-ink); font: 22px/1.3 var(--hand); white-space: nowrap; background: var(--sketch-rule) left bottom / 0 7px no-repeat; transition: background-size 200ms ease-out; }
+.nav-link.forward { color: var(--ink); background-size: 100% 7px; }
+.nav-link:hover:not(:disabled) { color: var(--ink); background-size: 100% 7px; }
+.nav-link:disabled { color: var(--faint); cursor: default; }
+/* While the sentence asks for a press, moving on without it is a quiet way out, not the main one. */
+[data-asking] .nav-link.forward, [data-mode="free"]:not([data-met]) .nav-link.forward { color: var(--pencil); font-size: 17px; background-size: 0 7px; }
+[data-mode="free"] .guide-nav { justify-content: flex-end; }
+[data-mode="free"] .where { display: none; }
+
+/* What the last action changed. It is re-inked every time. */
+.margin { min-height: 2.9em; padding: 2px 0 6px 24px; color: var(--secondary-ink); font: 13px/1.5 var(--mono); background: var(--gloss-hook) left 2px / 17px 14px no-repeat; overflow-wrap: anywhere; }
+.margin.said { animation: said 1500ms both; }
+@keyframes said { from { color: var(--ink); opacity: .2; } 18% { color: var(--ink); opacity: 1; } 70% { color: var(--ink); } }
+
+/* Words and numbers on the page. */
+.quiet { color: var(--pencil); font: 14px/1.5 var(--reading); }
+.quiet a { color: var(--secondary-ink); }
+.eq { color: var(--ink); font: 600 15px/1.45 var(--mono); overflow-wrap: anywhere; }
+.gate-name { color: var(--pencil); font-weight: 400; }
+.gate-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.terms { flex: 0 1 auto; min-width: 0; display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; color: var(--secondary-ink); font: 13px/1.5 var(--mono); }
+.terms li { display: flex; flex-wrap: wrap; gap: 0 9px; overflow-wrap: anywhere; }
+.terms b { flex: none; min-width: 4.2ch; color: var(--ink); white-space: nowrap; }
+.terms .by { color: var(--pencil); white-space: nowrap; }
+.hinge { flex: none; width: 168px; height: auto; }
+.runs { width: min(100%, 300px); height: auto; }
+.runs circle.on, .runs circle.plan { fill: var(--paper); }
+.runs .wall { stroke-width: 2; }
+.did { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--secondary-ink); font: 13px/1.6 var(--mono); }
+.did b { color: var(--ink); }
+.did .quiet, .did .ended { font: inherit; }
+.did .ended { color: var(--ink); text-decoration: underline; text-decoration-color: var(--pencil); text-underline-offset: .3em; }
+.cell { display: inline-block; min-width: 27px; padding: 2px 5px; border: 1px solid var(--faint); border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; color: var(--ink); font: 13px/1.4 var(--mono); text-align: center; }
+.cell.read { border-color: var(--ink); border-style: dashed; }
+.cell.written { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 700; }
+.memory { display: grid; gap: 8px; }
+.registers { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font: 13px/1.4 var(--mono); }
+.registers div { display: flex; align-items: center; gap: 7px; }
+.registers dt, .bank-name, .row-name { color: var(--pencil); font: 13px/1.4 var(--mono); }
+.registers dd { margin: 0; }
+.bank { display: flex; align-items: flex-end; gap: 10px; }
+.bank-name { min-width: 8ch; padding-bottom: 3px; }
+/* The same bank twice, the original run above the held one, so a cell can be seen to be the same in both. */
+.bank.twice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 3px 10px; }
+.bank.twice .bank-name { grid-column: 1 / -1; padding: 0; }
+.row-name { padding-bottom: 3px; font-size: 12px; }
+.cells { display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.cells li { display: grid; justify-items: center; gap: 1px; }
+.cells li[data-address]::before { content: attr(data-address); color: var(--faint); font: 10px/1 var(--mono); }
+/* What the reference expected, pencilled above the cell that holds something else. */
+.cells li[data-expected]::before, .pencilled { content: attr(data-expected); color: var(--ink); font: 17px/.8 var(--hand); text-decoration: underline; text-decoration-color: var(--pencil); text-underline-offset: 2px; }
+.cells li[data-expected] .cell { border-color: var(--ink); border-style: double; border-width: 3px; }
+.more { min-height: 32px; padding: 0 6px; color: var(--secondary-ink); font: 11px/1.4 var(--mono); text-decoration: underline dotted var(--pencil); text-underline-offset: .35em; }
+.more:hover { color: var(--ink); text-decoration-style: solid; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font: 11px/1.5 var(--mono); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .cell { min-width: 13px; height: 13px; padding: 0; }
+.hold { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; justify-self: start; color: var(--ink); font: 13px/1.3 var(--mono); text-align: left; }
+.hold span:last-child { text-decoration: underline dotted var(--pencil); text-underline-offset: .35em; }
+.hold:hover span:last-child { text-decoration-style: solid; }
+.tickbox { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1px solid currentColor; border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; font: 700 15px/1 var(--mono); }
+
+/* The circle, and the words and numbers beside it. */
+.circle { display: grid; grid-template-columns: minmax(0, min(372px, 50svh)) minmax(0, 1fr); gap: 10px 36px; align-items: center; }
+.circle-figure, .dial-figure { width: 100%; height: auto; }
+.under { display: grid; gap: 8px; align-content: center; min-width: 0; }
+.page { display: grid; gap: 6px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.pager { display: none; }
+/* A tutorial sentence is about one part of the drawing. The other parts step back. */
+.zone { transition: opacity 320ms ease; }
+.circle-figure[data-focus] .zone { opacity: .28; }
+.circle-figure[data-focus~="band"] .band, .circle-figure[data-focus~="ring"] .ring, .circle-figure[data-focus~="middle"] .middle { opacity: 1; }
+/* Time: numerals on the band, a window on the tick being looked at, and ink along the edge for the ticks already run. */
+.circle .zone.band > :not(.tick-mark), .circle .tick-mark > :not(.hit) { pointer-events: none; }
+.circle .tick-mark.past .numeral { fill: var(--secondary-ink); }
+.circle .tick-mark.now .numeral { fill: var(--ink); font-weight: 700; font-size: 13px; }
+.circle .elapsed { stroke: var(--ink); stroke-width: 1.7; }
+.circle .end { stroke: var(--pencil); opacity: .7; }
+.circle .end.reached { stroke: var(--ink); opacity: 1; stroke-width: 1.6; }
+.circle .end.halt.reached { fill: var(--ink); }
+.circle .end.wall { stroke-width: 1.8; }
+/* Gates: diamonds on the ring, each with its output inside and its name along the ring. */
+.circle .gate-mark text { font: 600 15px var(--mono); }
+.circle .gate-mark text.off { font-weight: 400; }
+.circle .name-path { stroke: none; }
+.circle .gate-label { fill: var(--pencil); font: 9.5px var(--mono); letter-spacing: .02em; }
+.circle .gate-label.picked { fill: var(--ink); font-weight: 700; }
+/* Memory: loops in the middle. Beside each, the cell it points to. */
+.circle .holds, .circle .middle .small { paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.circle .holds { fill: var(--pencil); font: 11px var(--mono); }
+.circle .holds.now { fill: var(--ink); font-weight: 700; }
+.circle .read-ring { stroke: var(--ink); stroke-dasharray: 2 3; opacity: 0; }
+.circle .stepper path { stroke: var(--ink); stroke-width: 1.4; }
+.circle .stepper.step path { stroke-width: 1.2; }
+.circle .stepper.spent { opacity: .25; }
+/* One tick, played in three beats: the read cell lights, the gates fill in one by one, then the hop lands. */
+.ticked .read-ring { animation: reading 1100ms both; }
+@keyframes reading { 12%, 60% { opacity: 1; } }
+.ticked .gate-mark { animation: appear 260ms calc(var(--order) * 110ms + 220ms) both; }
+.ticked .gate-label { animation: appear 260ms calc(var(--gates) * 110ms + 220ms) both; }
+.ticked .landing { animation-delay: calc(var(--gates) * 110ms + 380ms); }
+.held-now .lost { animation: appear 520ms calc(var(--order) * 130ms + 250ms) both; }
+
+/* One gate alone: the bend, drawn large, with a dot to drag. */
+.dial-figure.able { touch-action: pan-y; cursor: ew-resize; }
+.dial-figure .knob .dot { stroke-width: 2.5; }
+.dial-figure .knob:focus-visible .dot { stroke: var(--pencil); }
+
+/* Your own machine. */
+.editor summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--pencil); font: 12px/1.8 var(--mono); cursor: pointer; }
+.editor summary code { color: var(--secondary-ink); font: inherit; }
+.editor #custom-json { padding: 16px 0; font-size: 13px; line-height: 1.6; }
+.editor .custom-error { color: var(--ink); text-decoration: underline wavy var(--pencil); text-underline-offset: .3em; }
+.editor .custom-actions { justify-content: flex-end; }
+
+.snippet { overflow-x: auto; margin: 10px 0 8px; padding: 0; color: var(--secondary-ink); font: 13px/1.7 var(--mono); }
+.snippet code { font: inherit; }
+
+@media (max-width: 900px) {
+  .aside { grid-template-columns: minmax(0, 1fr); }
+  .margin-sketch { display: none; }
+  .circle { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; }
+  .circle-figure { width: min(100%, 372px, 37svh); }
+  .dial-figure { width: min(100%, 340px, 46svh); }
+  .under { width: 100%; }
+}
+/* On a narrow or a short screen there is room beside the drawing for one thing at a time:
+   the gate or the memory, with two tabs to turn between them. The way onward shares their row. */
+@media (max-width: 900px), (max-height: 680px) {
+  [data-mode="free"] .pager { display: flex; align-items: center; justify-content: center; gap: 18px; }
+  .pager .walk { min-height: 36px; margin-left: auto; padding-bottom: 5px; }
+  [data-mode="free"] .guide-nav { display: none; }
+  .tab { min-height: 36px; padding: 0 2px 5px; white-space: nowrap; color: var(--pencil); font: 18px/1.2 var(--hand); background: var(--sketch-rule) left bottom / 0 6px no-repeat; }
+  .tab[aria-pressed="true"] { color: var(--ink); background-size: 100% 6px; }
+  .under[data-page="gate"] .page-memory, .under[data-page="memory"] .page-gate { display: none; }
+}
+@media (max-width: 720px) {
+  .intro { font-size: 17px; gap: 10px; line-height: 1.5; }
+  .continue-link { font-size: 22px; margin-top: 12px; }
+  .playground { margin-top: 36px; }
+  .table { padding: 8px 14px 6px 30px; }
+  .table::before { left: 9px; width: 10px; background-size: 10px 30px; }
+  .fold-inner { gap: 4px; }
+  .table-head h3 { font-size: 25px; }
+  .long { display: none; }
+  .short { display: inline; }
+  .toggle { font-size: 19px; }
+  .say, .about.goal { font-size: 20px; line-height: 1.3; }
+  .say { min-height: 3.9em; }
+  .margin { min-height: 4.4em; font-size: 12px; }
+  [data-mode="free"] .margin { min-height: 3em; }
+  .registers { gap: 4px 10px; font-size: 12px; }
+  .registers div { gap: 5px; }
+  .registers dt { font-size: 12px; }
+  .nav-link { font-size: 20px; }
+  .prompt { font-size: 19px; }
+  [data-asking] .where, [data-asking] .nav-link:not(.forward) span { display: none; }
+  [data-asking] .prompt { margin-left: auto; }
+  .bank-name { min-width: 7ch; font-size: 12px; }
+  .bank { gap: 1px 6px; }
+  .cell { min-width: 25px; padding-inline: 3px; }
+  /* On a phone the margin line already says what the tick did, so the page keeps to the drawing and one thing under it. */
+  [data-mode="free"]:not([data-kind="custom"]) .about:not(.goal), .circle .verdict, .circle .did { display: none; }
+  .memory { gap: 5px; }
+  .legend { display: none; }
+  .eq { font-size: 14px; }
+  .hinge { width: 104px; }
+  .terms { flex: 1 1 0; font-size: 12px; }
+  .gate-detail { flex-wrap: nowrap; }
+  .gate-detail { gap: 2px 10px; }
+  .hold { min-height: 34px; }
+  /* The margin line and the dashed hops already say how the held run differs. */
+  [data-mode="free"] .runs, .terms .by { display: none; }
+  .snippet { font-size: 11.5px; }
+}
+/* The smallest phones: names and cells tighten so a bank of eight cells stays on one line. */
+@media (max-width: 360px) {
+  .table { padding-inline: 26px 10px; }
+  .table-head h3 { font-size: 22px; }
+  .toggle { font-size: 17px; }
+  .nav-link { font-size: 18px; }
+  .prompt { font-size: 17px; }
+  .registers { gap: 4px 12px; }
+  .bank-name, .row-name { min-width: 0; font-size: 11px; }
+  .cell { min-width: 21px; padding-inline: 1px; }
+  /* The arrow alone is the way back; the button keeps its name for a screen reader. */
+  .nav-link:not(.forward) span { display: none; }
+  .cells { gap: 2px; }
+  .bank.twice { column-gap: 5px; }
+  /* A term and its name stay on one line beside the plot. */
+  .terms { font-size: 11px; }
+  .terms li { flex-wrap: nowrap; gap: 0 5px; }
+  .terms b { min-width: 3.4ch; }
+  .hinge { width: 88px; }
+  .gate-detail { gap: 2px 6px; }
+  [data-mode="free"] .pager { gap: 14px; }
+}
+/* A short screen, such as a phone with the browser's bars showing: the drawing and the sentence give up a little. */
+@media (max-width: 720px) and (max-height: 620px) {
+  .say { font-size: 18px; }
+  .about.goal { font-size: 16.5px; }
+  .circle-figure { width: min(100%, 372px, 34svh); }
+  [data-mode="free"] .circle-figure { width: min(100%, 372px, 31svh); }
+  .dial-figure { width: min(100%, 340px, 40svh); }
+  .memory { gap: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink .fresh, .ink .halo.asked, .prompt::before, .say.said, .margin.said, .table.arriving .fold, .table.arriving .circle-figure .stroke, .ticked .gate-mark, .ticked .gate-label, .ticked .read-ring, .held-now .lost { animation: none !important; }
+  .fold, .table, .zone, .toggle .pencil, .nav-link, .ink .halo { transition: none; }
+}
+
+/* Grids here are single columns that may shrink: long gate names wrap instead of widening the page. */
+.fold-inner, .under, .memory { grid-template-columns: minmax(0, 1fr); }

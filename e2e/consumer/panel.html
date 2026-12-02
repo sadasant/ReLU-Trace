@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>The example panel on the installed package</title>
+  <script type="importmap">
+    {"imports":{"relu-trace":"./node_modules/relu-trace/dist/index.js"}}
+  </script>
+  <!-- ?example=<key> mounts one of the example machines; ?load=<JSON> mounts { machine, initial, limit }. -->
+  <script type="module">
+    import { mountInspector } from './inspector-panel.mjs';
+    import { examples } from './machines.mjs';
+    const query = new URLSearchParams(location.search);
+    const load = query.get('load');
+    mountInspector(document.querySelector('#panel'), load ? JSON.parse(load) : examples[query.get('example') ?? 'chase']);
+  </script>
+</head>
+<body><div id="panel"></div></body>
+</html>

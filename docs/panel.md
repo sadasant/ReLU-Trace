@@ -1,6 +1,6 @@
 # Panel: a ready-made inspector to copy
 
-`relu-trace` has no user interface. [`examples/inspector-panel.mjs`](https://github.com/sadasant/ReLU-Trace/blob/main/examples/inspector-panel.mjs) is one that you own: a single JavaScript file that draws a debugger panel with plain DOM inside a Shadow DOM. It imports only `relu-trace`. [The playground](https://sadasant.github.io/ReLU-Trace/) mounts this file.
+`relu-trace` has no user interface. [`examples/inspector-panel.mjs`](https://github.com/sadasant/ReLU-Trace/blob/main/examples/inspector-panel.mjs) is one that you own: a single JavaScript file that draws a debugger panel with plain DOM inside a Shadow DOM. It imports only `relu-trace`.
 
 ## Mount it
 
@@ -39,7 +39,7 @@ Everything the panel shows comes from the package:
 - `compareTick` checks a tick against the reference.
 - `inspect` with a `clamp` replays the run with one gate held at zero; `firstDifference` is the line the panel prints under "CLAMP".
 
-A view that only moves through a finished run needs `inspect` alone, as in the [Integrate guide](integrate.md): keep the tick you are looking at in a variable and read `run.ticks[tick - 1]` and `run.stateAfter(tick)`.
+A view that only moves through a finished run needs `inspect` alone: keep the tick you are looking at in a variable and read `run.ticks[tick - 1]` and `run.stateAfter(tick)`. [Draw your own](draw.md) builds one that way in about 45 lines, with a gate you can hold. [The playground](https://sadasant.github.io/ReLU-Trace/) is drawn this way. Its [`model.mjs`](https://github.com/sadasant/ReLU-Trace/blob/main/playground/model.mjs) calls `inspect` for the tick, gate and clamp being looked at, and its [`circle.mjs`](https://github.com/sadasant/ReLU-Trace/blob/main/playground/circle.mjs) draws the result as SVG: ticks on an outer band, the tick's gates as diamonds on a ring, memory in the middle.
 
 ## Coming from 0.1.x
 

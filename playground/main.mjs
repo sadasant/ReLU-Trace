@@ -1,227 +1,287 @@
-import { parseMachine } from 'relu-trace';
-import { mountInspector } from './examples/inspector-panel.mjs';
-import { examples } from './examples/machines.mjs';
+// The playground page: the map, the notebook page, the tutorial the reader performs, and the drawing of the machine.
+import { inspect, parseMachine } from 'relu-trace';
+import { mount as mountCircle } from './circle.mjs';
+import { mount as mountDial } from './hinge.mjs';
+import { el, svg } from './ink.mjs';
+import { mountMap } from './map.mjs';
+import { chapters, compute, describe, order, places } from './model.mjs';
 
-const get = id => document.getElementById(id);
-const buttons = new Map();
-let unmount;
-let lastExampleKey = 'chase';
+const $ = id => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-function serializeExample(key) {
-  const { machine, initial, limit } = examples[key];
-  return JSON.stringify({ machine, initial, limit }, null, 2);
-}
+// What the reader is looking at. Entering a tutorial frame sets it; after that every press changes it,
+// in the tutorial and outside it alike. The tutorial only decides which marks may be pressed.
+const start = { guided: true, goal: false, frame: 0, tick: 0, gate: undefined, clamp: undefined, input: 5 };
+const state = { key: order[0], busy: false, ...start };
+let custom;
+let before;
+let beats = [];
+const table = $('table');
+const stages = { circle: mountCircle($('stage')), dial: mountDial($('stage')) };
 
-function setPressed(activeKey) {
-  for (const [id, button] of buttons) button.setAttribute('aria-pressed', String(id === activeKey));
-}
+const pencil = d => svg('svg', { class: 'pencil', viewBox: '0 0 28 16', 'aria-hidden': 'true' }, svg('path', { d }));
+const LEFT = 'M26 8.6 C18 8.1 10 8.5 3 8.1 M9 2.6 L2.6 8.1 L9.2 13.6';
+const RIGHT = 'M2 8 C10 8.5 18 7.8 25 8.3 M19 2.6 L25.5 8.3 L19.2 13.6';
 
-function showCustomError(message) {
-  const node = get('custom-error');
-  node.textContent = message;
-  node.hidden = !message;
-}
-
-// Pencil drawings of an example's starting memory. Each stroke carries its order, so the page draws it in sequence.
-const SVG = 'http://www.w3.org/2000/svg';
-const point = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-
-function svgNode(tag, attrs, text) {
-  const node = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-/** A repeatable wobble, so a drawing looks the same every time it opens. */
-function wobbler(seed) {
-  let state = seed;
-  return (amount = 1) => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return (state / 2 ** 32 - 0.5) * 2 * amount;
-  };
-}
-
-function stroke(d, css, order) {
-  return svgNode('path', { d, class: css, pathLength: 1, style: `--order:${order}` });
-}
-
-function label(x, y, text, css, order) {
-  return svgNode('text', { x, y, class: css, style: `--order:${order}` }, text);
-}
-
-/** A quick pencil loop: uneven, and it overshoots where it started. */
-function loop(x, y, radius, wobble) {
-  const turns = [0, 90, 90, 90, 90, 28];
-  let angle = -100 + wobble(25);
-  let r = radius + wobble(0.9);
-  const at = (deg, size) => [x + Math.cos((deg * Math.PI) / 180) * size, y + Math.sin((deg * Math.PI) / 180) * size];
-  const tangent = deg => [-Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
-  let d = `M${point(...at(angle, r))}`;
-  for (const turn of turns.slice(1)) {
-    const nextAngle = angle + turn;
-    const nextR = radius + wobble(0.9);
-    const reach = (4 / 3) * Math.tan((turn * Math.PI) / 720) * radius;
-    const [x1, y1] = at(angle, r);
-    const [x2, y2] = at(nextAngle, nextR);
-    const [t1x, t1y] = tangent(angle);
-    const [t2x, t2y] = tangent(nextAngle);
-    d += ` C${point(x1 + t1x * reach, y1 + t1y * reach)} ${point(x2 - t2x * reach, y2 - t2y * reach)} ${point(x2, y2)}`;
-    angle = nextAngle;
-    r = nextR;
+// The tutorial: one sentence at a time. Most sentences end by asking for one press on the drawing, and that press moves on.
+const say = el('p', { class: 'say' });
+const chapter = el('span', { class: 'chapter long' });
+const count = el('span', { class: 'count' });
+const prompt = el('span', { class: 'prompt' });
+const nextWord = el('span', { text: 'next' });
+const back = el('button', { class: 'nav-link', type: 'button', 'data-key': 'lesson-back', 'aria-label': 'back', onclick: () => go(-1) }, pencil(LEFT), el('span', { text: 'back' }));
+const next = el('button', { class: 'nav-link forward', type: 'button', 'data-key': 'lesson-next', onclick: () => go(1) }, nextWord, pencil(RIGHT));
+$('guide').append(say);
+$('guide-nav').append(back, el('span', { class: 'where' }, chapter, count), prompt, next);
+const toggle = $('guide-toggle');
+toggle.onclick = () => {
+  stopBeats();
+  if (state.guided) Object.assign(state, { guided: false, goal: false });
+  else {
+    Object.assign(state, { guided: true, goal: false });
+    enter(state.frame);
   }
-  return d;
+  render({ note: state.guided ? undefined : 'Tutorial closed. Everything with a dotted ring can be pressed now.' });
+};
+
+function currentPlace() {
+  return state.key === 'custom' ? (custom ?? places.custom) : places[state.key];
+}
+const guidedNow = () => state.guided && currentPlace().frames.length > 0;
+const frameNow = () => (guidedNow() ? currentPlace().frames[state.frame] : undefined);
+const onward = () => places[order[order.indexOf(state.key) + 1]];
+const viewNow = () => compute(currentPlace(), state, { compare: frameNow()?.compare ?? !guidedNow() });
+
+/** Whether a mark may be pressed: in the tutorial only what the sentence asks for, outside it everything but a guess. */
+function can(key) {
+  const frame = frameNow();
+  return frame ? Boolean(frame.ask?.enable.includes(key)) : key !== 'cell';
 }
 
-/** A curved arrow. `rise` is how far the curve bows; negative bows upward. */
-function arrow([x1, y1], [x2, y2], rise, wobble) {
-  const cx = (x1 + x2) / 2 + wobble(3);
-  const cy = (y1 + y2) / 2 + rise * 2 + wobble(2);
-  const heading = Math.atan2(y2 - cy, x2 - cx);
-  const barb = turn => point(x2 - 8 * Math.cos(heading + turn), y2 - 8 * Math.sin(heading + turn));
-  return `M${point(x1, y1)} Q${point(cx, cy)} ${point(x2, y2)} M${barb(-0.45)} L${point(x2, y2)} L${barb(0.45)}`;
+function stopBeats() {
+  for (const beat of beats) clearTimeout(beat);
+  beats = [];
 }
 
-/** The pointer bank as a row of cells, with the hops the machine will take from its starting position. */
-function pointerSketch({ registers, ram }) {
-  const cells = ram.pointers;
-  const start = registers.position;
-  const wobble = wobbler(cells.reduce((sum, value, index) => sum * 7 + value + index, start + 3));
-  const gap = 54;
-  const radius = 16;
-  const y = 88;
-  const offBank = start >= cells.length;
-  const x = index => 72 + Math.min(index, cells.length) * gap + (index >= cells.length ? 6 : 0);
-  const width = x(cells.length - 1) + 30 + (offBank ? gap + 16 : 0);
-
-  const hops = [];
-  const visited = new Set(offBank ? [] : [start]);
-  for (let at = start; at < cells.length && at !== 0; ) {
-    const next = cells[at];
-    if (next >= cells.length) break;
-    hops.push([at, next]);
-    if (visited.has(next)) break;
-    visited.add(next);
-    at = next;
-  }
-
-  const svg = svgNode('svg', { viewBox: `0 0 ${width} 150`, width, height: 150 });
-  let order = 0;
-  cells.forEach((_, index) => {
-    const on = visited.has(index);
-    svg.append(stroke(loop(x(index), y, radius, wobble), on ? 'on' : 'faint', order), label(x(index), y + 7, index, on ? '' : 'off', order));
-    order += 0.5;
+/** Put the moment a tutorial frame is about on the page. Going forward, a frame may walk through a few ticks to get there. */
+function enter(index, forward = false) {
+  stopBeats();
+  const frame = currentPlace().frames[index];
+  state.frame = index;
+  if (frame.tick !== undefined) state.tick = frame.tick;
+  // A sentence about one side of zero puts the dot there when the reader skipped the drag that would have.
+  if (frame.input !== undefined) state.input = typeof frame.input === 'function' ? frame.input(state.input) : frame.input;
+  state.gate = frame.gate;
+  state.clamp = frame.hold && { tick: frame.tick, ...frame.hold };
+  if (!frame.play || !forward || calm.matches) return;
+  state.tick = frame.play[0];
+  frame.play.slice(1).forEach((tick, beat) => {
+    beats.push(
+      setTimeout(() => {
+        state.tick = tick;
+        render();
+      }, 750 * (beat + 1)),
+    );
   });
-  svg.append(label(26, y + 6, 'stop', 'note', order), stroke(arrow([44, y + 1], [x(0) - radius - 4, y], 0, wobble), '', order));
-  order += 1;
-  if (offBank) {
-    svg.append(svgNode('circle', { cx: x(start), cy: y, r: radius, class: 'ghost', 'stroke-dasharray': '3 4', style: `--order:${order}` }), label(x(start), y + 7, start, 'off', order));
-    svg.append(label(x(start) - 12, y + radius + 30, `no cell ${start}`, 'note', order + 1));
+}
+
+/** Write a sentence so that it is seen to change, even when the words are the same as before. */
+function write(node, text) {
+  node.textContent = text;
+  node.classList.remove('said');
+  void node.offsetWidth;
+  node.classList.add('said');
+}
+
+function render({ arriving = false, note } = {}) {
+  const place = currentPlace();
+  const focused = table.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
+  const frame = frameNow();
+  const aiming = state.goal && Boolean(place.goal);
+  table.dataset.mode = frame ? 'guided' : 'free';
+  table.dataset.kind = place.kind;
+  table.toggleAttribute('data-asking', Boolean(frame?.ask));
+  $('place-name').replaceChildren(el('span', { class: 'long', text: place.name }), el('span', { class: 'short', text: place.short }));
+  // The description gives way to the tutorial, to the reader's turn, and to a machine of the reader's own once it is loaded.
+  $('place-about').textContent = aiming ? place.goal.say : place.description;
+  $('place-about').classList.toggle('goal', aiming);
+  $('place-about').hidden = Boolean(frame) || (place.kind === 'custom' && Boolean(place.machine));
+  toggle.hidden = !place.frames.length;
+  toggle.setAttribute('aria-expanded', String(Boolean(frame)));
+  $('guide').hidden = !frame;
+  $('guide-nav').hidden = !frame && !aiming;
+  $('editor').hidden = place.kind !== 'custom';
+  back.hidden = !frame;
+  if (frame) {
+    if (say.textContent !== frame.say) write(say, frame.say);
+    chapter.textContent = frame.chapter ? chapters[frame.chapter] : '';
+    count.textContent = `${state.frame + 1} of ${place.frames.length}`;
+    back.disabled = state.frame === 0;
+    prompt.textContent = frame.ask?.prompt ?? '';
+    const last = state.frame === place.frames.length - 1;
+    const words = frame.ask ? ['skip'] : !last ? ['next'] : place.goal ? ['your turn'] : ['walk on', el('span', { class: 'long', text: ` to ${onward().short}` })];
+    nextWord.replaceChildren(...words);
+    if (last && !place.goal) map.finish(state.key);
+  } else if (aiming) {
+    chapter.textContent = count.textContent = prompt.textContent = '';
+    nextWord.replaceChildren('walk on', el('span', { class: 'long', text: ` to ${onward().short}` }));
   }
-  svg.append(label(x(start) - 30, 22, 'start', 'note', order), stroke(arrow([x(start) - 24, 30], [x(start) - 7, y - radius - 5], 0, wobble), '', order));
-  order += 1.5;
-  for (const [from, to] of hops) {
-    // Forward hops bow over the row and backward hops under it, so a loop reads as a loop.
-    const side = to > from ? -1 : 1;
-    const edge = y + side * (radius + 3);
-    const lean = to > from ? 6 : -6;
-    svg.append(stroke(arrow([x(from) + lean, edge], [x(to) - lean, edge], side * (8 + 8 * Math.abs(to - from)), wobble), 'hop', order));
-    order += 3.5;
+  $('stage').hidden = !place.machine;
+  if (!place.machine) {
+    write($('margin'), note ?? 'Nothing is loaded yet.');
+    return;
   }
-  return svg;
+  const view = viewNow();
+  // The reader's turn is over when the run does what was asked. It is said once, and the place is ticked on the map.
+  const met = aiming && place.goal.met(view);
+  if (met && !table.hasAttribute('data-met')) note = place.goal.done;
+  table.toggleAttribute('data-met', Boolean(met));
+  if (met) map.finish(state.key);
+  const ctx = { tutorial: Boolean(frame), can, asked: key => Boolean(frame) && can(key), picked: state.gate, arriving, setTick, setGate, setClamp, setInput, pressCell };
+  if (aiming) ctx.walk = () => go(1);
+  for (const name of ['focus', 'show', 'banks', 'registers', 'both']) ctx[name] = frame?.[name];
+  stages[place.kind === 'gate' ? 'dial' : 'circle'].update(place, view, ctx);
+  write($('margin'), note ?? describe(place, view, arriving ? undefined : before));
+  before = view;
+  if (!focused) return;
+  // Keep the keyboard where it was. When the mark it was on can no longer be pressed, move to what the sentence asks for.
+  const again = table.querySelector(`[data-key="${CSS.escape(focused)}"]`);
+  const target = again?.matches('[tabindex], button:not(:disabled)') ? again : (table.querySelector('.halo.asked')?.closest('[tabindex]') ?? next);
+  target.focus({ preventScroll: true });
 }
 
-/** One relaxation: the candidate distance arriving from the source, next to the distance already stored. */
-function relaxSketch({ registers, ram }) {
-  const { node, candidate, source } = registers;
-  const wobble = wobbler(node * 31 + candidate * 7 + source);
-  const svg = svgNode('svg', { viewBox: '0 0 318 150', width: 318, height: 150 });
-  const y = 70;
-  svg.append(stroke(loop(66, y, 18, wobble), 'on', 0), label(66, y + 7, source, '', 0), label(66, y + 46, 'source', 'note', 0.5));
-  svg.append(stroke(loop(246, y, 18, wobble), 'on', 1), label(246, y + 7, node, '', 1));
-  svg.append(stroke(arrow([90, y - 2], [220, y + 1], -4, wobble), 'hop', 3), label(154, y - 22, `candidate ${candidate}`, 'note', 5));
-  svg.append(label(232, y + 48, ram.distance[node], 'off', 7), stroke(`M${point(217, y + 44 + wobble(1))} L${point(248, y + 39 + wobble(1))}`, '', 9));
-  svg.append(label(272, y + 48, candidate, '', 10), label(246, y + 72, 'distance', 'note', 7));
-  return svg;
+function go(by) {
+  const place = currentPlace();
+  const target = state.frame + by;
+  if (!guidedNow()) return travel(order[order.indexOf(state.key) + 1]);
+  if (target < 0) return;
+  if (target < place.frames.length) {
+    enter(target, by > 0);
+    return render();
+  }
+  if (!place.goal) return travel(order[order.indexOf(state.key) + 1]);
+  // The tutorial ends by handing over: it closes itself and sets the reader a task.
+  const handoff = document.activeElement === next;
+  stopBeats();
+  Object.assign(state, { ...start, guided: false, goal: true, frame: state.frame, input: state.input });
+  before = undefined;
+  render({ note: 'The tutorial is closed. Everything with a dotted ring can be pressed.' });
+  if (handoff) table.querySelector('.stepper.step[tabindex]')?.focus();
 }
 
-const sketches = { chase: pointerSketch, cycle: pointerSketch, invalid: pointerSketch, relax: relaxSketch };
-
-function open(key) {
-  const example = examples[key];
-  lastExampleKey = key;
-  unmount?.();
-  setPressed(key);
-  get('sketch').replaceChildren(sketches[key]?.(example.initial) ?? '');
-  get('custom-panel').hidden = true;
-  showCustomError('');
-  get('tag').textContent = example.tag;
-  get('machine').textContent = example.name;
-  get('description').textContent = example.description;
-  get('hint').textContent = example.hint;
-  unmount = mountInspector(get('debugger'), example);
+/** A press on the drawing. In the tutorial it is what the sentence asked for, so it moves on, unless the sentence wants more. */
+function act(change) {
+  stopBeats();
+  Object.assign(state, change);
+  const ask = frameNow()?.ask;
+  if (ask && (!ask.until || ask.until(viewNow()))) return go(1);
+  render();
+}
+const setTick = tick => act({ tick: Math.max(0, tick) });
+const setGate = gate => act({ gate });
+function setClamp(clamp) {
+  if (!clamp) return act({ clamp });
+  const { tick, instruction, signal } = clamp;
+  // Moving a hold replaces it, so the selected gate has to be reachable without the old hold.
+  const originalTick = before.original?.ticks[tick - 1];
+  if (before.original && (originalTick?.instruction !== instruction || !originalTick.gates.some(gate => gate.id === signal))) {
+    return render({ note: `${instruction}.${signal} did not run on tick ${tick} in the original run. Only one gate can be held at a time.` });
+  }
+  act({ clamp, gate: signal });
+}
+const setInput = input => act({ input });
+/** A guess at where the machine goes next. A wrong one is answered, and the reader may try again. */
+function pressCell(cell) {
+  const ask = frameNow()?.ask;
+  if (!ask) return;
+  if (cell === ask.answer) go(1);
+  else render({ note: ask.wrong(cell) });
 }
 
-function loadCustom() {
+const map = mountMap($('map'), { onTravel: travel });
+
+/** Bring the page onto the screen, with the map above it when both fit. */
+function land() {
+  const fits = $('map').offsetHeight + table.offsetHeight + 28 <= innerHeight;
+  (fits ? $('map') : table).scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+/** Walk to another place: the page's contents fold away, the ring walks the trail, and the new machine is drawn on the same page. */
+async function travel(key) {
+  if (state.busy || !key || key === state.key) return;
+  state.busy = true;
+  stopBeats();
+  const quick = calm.matches;
+  // The page keeps its height while it is empty, so nothing below it moves.
+  table.style.minHeight = `${table.offsetHeight}px`;
+  if ($('map').getBoundingClientRect().top < 0) $('map').scrollIntoView({ behavior: quick ? 'auto' : 'smooth', block: 'start' });
+  table.classList.add('leaving');
+  await Promise.all([map.walk(state.key, key), wait(quick ? 0 : 280)]);
+  Object.assign(state, { key, ...start });
+  if (currentPlace().frames.length) enter(0);
+  before = undefined;
+  say.textContent = '';
+  table.removeAttribute('data-met');
+  map.arrive(key);
+  render({ arriving: true });
+  table.classList.remove('leaving');
+  table.classList.add('arriving');
+  await wait(quick ? 0 : 520);
+  table.classList.remove('arriving');
+  table.style.minHeight = '';
+  land();
+  state.busy = false;
+}
+
+// Your own machine: the same JSON the examples are made of.
+const editor = $('custom-json');
+const seed = () => JSON.stringify({ machine: places.chase.machine, initial: places.chase.initial, limit: places.chase.limit }, null, 2);
+editor.value = seed();
+function fail(message) {
+  $('custom-error').textContent = message;
+  $('custom-error').hidden = !message;
+}
+$('custom-seed').onclick = () => {
+  editor.value = seed();
+  fail('');
+};
+$('custom-load').onclick = () => {
   let payload;
   try {
-    payload = JSON.parse(get('custom-json').value);
+    payload = JSON.parse(editor.value);
   } catch (error) {
-    showCustomError(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    fail(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
     return;
   }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    showCustomError('Expected a JSON object with { machine, initial, limit }.');
+    fail('Expected a JSON object with { machine, initial, limit }.');
     return;
   }
   try {
     const machine = parseMachine(payload.machine);
     const limit = payload.limit ?? 64;
-    const container = get('debugger');
-    const previousUnmount = unmount;
-    const nextUnmount = mountInspector(container, { machine, initial: payload.initial, limit });
-    previousUnmount?.();
-    unmount = nextUnmount;
-    showCustomError('');
+    // Running it once reports a bad snapshot or limit here, by the editor, before anything is drawn.
+    inspect(machine, payload.initial, { limit });
+    custom = { ...places.custom, machine, initial: payload.initial, limit };
   } catch (error) {
-    showCustomError(error instanceof Error ? error.message : String(error));
+    fail(error instanceof Error ? error.message : String(error));
+    return;
   }
-}
-
-function openCustom() {
-  setPressed('custom');
-  get('sketch').replaceChildren();
-  get('custom-panel').hidden = false;
-  get('tag').textContent = 'CUSTOM / JSON';
-  get('machine').textContent = 'Custom machine';
-  get('description').textContent = 'Paste or edit a portable v1 machine, starting snapshot, and tick limit to debug it locally.';
-  get('hint').textContent = 'Validation errors report the exact field path before the inspector mounts.';
-  if (!get('custom-json').value.trim()) {
-    get('custom-json').value = serializeExample(lastExampleKey);
-  }
-  showCustomError('');
-}
-
-for (const [key, example] of Object.entries(examples)) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = example.name;
-  button.onclick = () => open(key);
-  buttons.set(key, button);
-  get('examples').append(button);
-}
-
-const customButton = document.createElement('button');
-customButton.type = 'button';
-customButton.textContent = 'Custom JSON';
-customButton.onclick = openCustom;
-buttons.set('custom', customButton);
-get('examples').append(customButton);
-
-get('custom-seed').onclick = () => {
-  get('custom-json').value = serializeExample(lastExampleKey);
-  showCustomError('');
+  fail('');
+  Object.assign(state, start);
+  before = undefined;
+  $('editor').open = false;
+  render({ note: 'Loaded. Before the first tick.' });
 };
-get('custom-load').onclick = loadCustom;
 
-open('chase');
+// The arrow under the introduction scrolls to the playground and puts focus there, as on sadas.at.
+$('to-playground').onclick = event => {
+  event.preventDefault();
+  land();
+  $('playground').focus({ preventScroll: true });
+  history.replaceState(null, '', '#playground');
+};
+
+enter(0);
+render({ arriving: true });
