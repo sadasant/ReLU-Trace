@@ -30,6 +30,19 @@ h2 { font-size: 21px; letter-spacing: -.035em; }
 .example-intro h3 { margin: 2px 0 3px; font-size: 21px; letter-spacing: -.025em; }
 #description { color: var(--muted); font-size: 14px; }
 .hint { border-left: 2px solid #65814c; color: #c3cebe; padding-left: 11px; font-size: 13px; }
+.custom-panel { border: 1px solid var(--line); border-radius: 10px; background: #151b17; padding: 14px; margin-bottom: 14px; }
+.custom-panel[hidden], .custom-error[hidden] { display: none; }
+.custom-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.custom-head label { font-size: 13px; color: var(--muted); }
+.custom-head code { font-family: var(--mono); color: var(--ink); font-size: 12px; }
+.custom-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.custom-actions button { cursor: pointer; font: 600 13px/1.2 system-ui, sans-serif; border: 1px solid #48554c; border-radius: 5px; padding: 7px 11px; background: #222b25; color: var(--ink); min-height: 34px; }
+.custom-actions button:hover { background: #344438; border-color: #899e8c; }
+.custom-actions button.primary { color: #151e12; background: var(--accent); border-color: var(--accent); }
+.custom-actions button.primary:hover { background: #dcffa7; }
+#custom-json { width: 100%; font: 13px/1.45 var(--mono); color: var(--ink); background: #101411; border: 1px solid #354138; border-radius: 6px; padding: 10px 12px; resize: vertical; }
+#custom-json:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.custom-error { margin-top: 8px; color: #ffb0a2; font: 13px/1.4 var(--mono); }
 .how { margin-block: 38px; }
 .how h2 { margin: 5px 0 12px; }
 .principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

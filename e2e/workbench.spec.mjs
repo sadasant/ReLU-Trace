@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+const consumerPort = Number(process.env.PLAYWRIGHT_CONSUMER_PORT ?? 4174);
+const consumerURL = `http://127.0.0.1:${consumerPort}/`;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const comparison = page => page.getByRole('status').filter({ hasText: /REFERENCE|CLAMP/ });
 
-test('steps, selects a signal, clamps a branch, then restores the baseline', async ({ page }) => {
+test('steps, selects a signal, clamps a branch, clears clamp, and runs to end', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Tick 0 / 6', { exact: true })).toBeVisible();
   await expect(button(page, 'Pause')).toBeDisabled();
@@ -20,10 +22,19 @@ test('steps, selects a signal, clamps a branch, then restores the baseline', asy
   await expect(comparison(page)).toContainText('RAM writes unchanged');
   await expect(page.getByText('Clamped output: 0', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Session state after tick 1' })).toContainText('1 · 0 · 0 · 0 · 0 · 0 · 0 · 0');
+
+  // Clear clamp returns to the baseline at tick 1 without resetting to tick 0.
+  await button(page, 'Clear clamp').click();
+  await expect(page.getByText('Tick 1 / 6', { exact: true })).toBeVisible();
+  await expect(page.getByText('follow → follow', { exact: true })).toBeVisible();
+  await expect(page.getByText('Signal output: 1', { exact: true })).toBeVisible();
+  await expect(button(page, 'Clamp to zero & replay')).toBeEnabled();
+
   await button(page, 'Reset').click();
   await expect(page.getByText('Tick 0 / 6', { exact: true })).toBeVisible();
-  await button(page, 'Run').click();
+  await button(page, 'Run to end').click();
   const finalState = page.getByRole('region', { name: 'Session state after tick 3' });
+  await expect(page.getByText('Halted', { exact: true })).toBeVisible();
   await expect(finalState).toContainText('1 · 4 · 2 · 0 · 0 · 0 · 0 · 0');
   await page.getByRole('combobox', { name: 'History' }).selectOption('1');
   await expect(page.getByText('follow → follow', { exact: true })).toBeVisible();
@@ -60,12 +71,118 @@ test('keeps pause, budget, invalid and reference mismatch distinct', async ({ pa
   await expect(page.getByRole('region', { name: 'Tick trace' })).toContainText('12 → 6');
 });
 
-test('runs the installed browser entry and matches Node traces from that tarball', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/');
+test('loads custom JSON with inline validation errors and expands RAM banks past 16 cells', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Custom JSON').click();
+  const editor = page.locator('#custom-json');
+  await expect(editor).toBeVisible();
+
+  // Invalid unknown key is reported inline with its path.
+  await editor.fill(JSON.stringify({
+    machine: {
+      version: 1,
+      entry: 'a',
+      registers: { x: { min: 0, max: 1 } },
+      banks: {},
+      instructions: { a: { gates: [], next: null, write: [] } },
+    },
+    initial: { instruction: 'a', registers: { x: 0 }, ram: {} },
+    limit: 4,
+  }));
+  await button(page, 'Load machine').click();
+  await expect(page.getByRole('alert')).toContainText('instructions.a: unexpected property write');
+
+  // Valid custom machine with 20 RAM cells expands beyond the 16-cell preview.
+  const cells = Array.from({ length: 20 }, (_, i) => i);
+  await editor.fill(JSON.stringify({
+    machine: {
+      version: 1,
+      entry: 'noop',
+      registers: {},
+      banks: { big: { min: 0, max: 30, size: 20 } },
+      instructions: { noop: { gates: [], next: null } },
+    },
+    initial: { instruction: 'noop', registers: {}, ram: { big: cells } },
+    limit: 2,
+  }));
+  await button(page, 'Load machine').click();
+  await expect(page.getByRole('alert')).toBeHidden();
+  const stateRegion = page.getByRole('region', { name: 'Session state after tick 0' });
+  await expect(stateRegion).toContainText('… (20 cells)');
+  await expect(stateRegion).not.toContainText('19');
+  await button(page, 'Show all (20)').click();
+  await expect(stateRegion).toContainText('16 · 17 · 18 · 19');
+  await button(page, 'Show first 16').click();
+  await expect(stateRegion).toContainText('… (20 cells)');
+});
+
+test('runs the installed browser entry, verifies edge cases, and matches Node traces from that tarball', async ({ page }) => {
+  await page.goto(consumerURL);
   await expect(page.getByRole('region', { name: 'Session state after tick 0' })).toContainText('count');
+
+  // Narrow 360px container should not introduce horizontal scroll overflow.
+  const overflow = await page.evaluate(() => {
+    const el = document.querySelector('#debugger');
+    return el.scrollWidth > el.clientWidth;
+  });
+  expect(overflow).toBe(false);
+
   await button(page, 'Step').click();
   await expect(page.getByText('Halted', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Tick trace' })).toContainText('2 → 3');
+
+  // Clamping a machine with no RAM writes must not claim "RAM writes unchanged".
+  await button(page, 'Clamp to zero & replay').click();
+  await expect(comparison(page)).toContainText('Register count: 3 → 0');
+  await expect(comparison(page)).not.toContainText('RAM writes unchanged');
+
+  // Verify reference error styling, lifecycle hooks, and unmount stopping a running clock.
+  const harness = await page.evaluate(async () => {
+    const { mountInspector } = await import('relu-trace/browser');
+    const { defineMachine, relu } = await import('relu-trace');
+    const machine = defineMachine({ n: { min: 0, max: 10 } }, {}, {
+      loop: { inputs: { n: 'n' }, gates: [relu('inc', 1, { n: 1 })], set: { n: 'inc' }, next: 'loop' },
+    }, 'loop');
+    const initial = { instruction: 'loop', registers: { n: 0 }, ram: {} };
+
+    const container = document.createElement('div');
+    document.body.append(container);
+    let ticks = 0;
+    const statuses = [];
+    const unmount = mountInspector(container, {
+      machine,
+      initial,
+      limit: 5,
+      reference() { throw new Error('bad reference'); },
+      onTick() { ticks += 1; },
+      onStatusChange(status) { statuses.push(status); },
+    });
+
+    const shadow = container.firstElementChild.shadowRoot;
+    const findBtn = name => [...shadow.querySelectorAll('button')].find(b => b.textContent === name);
+    findBtn('Step').click();
+    const banner = shadow.querySelector('.comparison');
+    const errorKind = banner.dataset.kind;
+    const errorText = banner.textContent;
+
+    // Start fast timer, unmount immediately, and ensure no ticks fire after unmount.
+    shadow.querySelector('select').value = '20';
+    shadow.querySelector('select').dispatchEvent(new Event('change'));
+    findBtn('Run').click();
+    const ticksBeforeUnmount = ticks;
+    unmount();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const ticksAfterUnmount = ticks;
+    container.remove();
+
+    return { errorKind, errorText, ticksBeforeUnmount, ticksAfterUnmount, statuses };
+  });
+
+  expect(harness.errorKind).toBe('error');
+  expect(harness.errorText).toContain('Reference failed: bad reference');
+  expect(harness.ticksBeforeUnmount).toBe(1);
+  expect(harness.ticksAfterUnmount).toBe(1);
+
   const browser = await page.evaluate(async () => (await import(new URL('trace.mjs', location.href).href)).traces());
   const node = JSON.parse(readFileSync(new URL('../test-site/consumer/node-traces.json', import.meta.url), 'utf8'));
   expect(browser).toEqual(node);

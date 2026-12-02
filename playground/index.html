@@ -35,9 +35,20 @@
       </svg>
     </section>
     <section aria-labelledby="workbench">
-      <div class="section-head"><h2 id="workbench">Playground</h2><span>01–04 / EXAMPLE MACHINES</span></div>
+      <div class="section-head"><h2 id="workbench">Playground</h2><span>01–04 / EXAMPLE MACHINES + CUSTOM JSON</span></div>
       <div id="examples" role="group" aria-label="Example machines"></div>
-      <div class="example-intro"><div><p class="eyebrow" id="tag"></p><h3 id="machine"></h3><p id="description"></p></div><p class="hint" id="hint"></p></div>
+      <div class="example-intro"><div><p class="eyebrow" id="tag">01 / Control flow</p><h3 id="machine">Pointer chase</h3><p id="description"></p></div><p class="hint" id="hint"></p></div>
+      <div id="custom-panel" class="custom-panel" hidden>
+        <div class="custom-head">
+          <label for="custom-json">Machine JSON (<code>{ machine, initial, limit }</code>)</label>
+          <div class="custom-actions">
+            <button id="custom-seed" type="button">Reset to template</button>
+            <button id="custom-load" class="primary" type="button">Load machine</button>
+          </div>
+        </div>
+        <textarea id="custom-json" rows="12" spellcheck="false"></textarea>
+        <p id="custom-error" class="custom-error" role="alert" hidden></p>
+      </div>
       <div id="debugger"></div>
       <noscript>Enable JavaScript to run the debugger.</noscript>
     </section>
