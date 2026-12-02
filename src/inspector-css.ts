@@ -62,7 +62,7 @@ export const inspectorCSS: string = `
   .panel-body:has(> .muted:only-child) { min-height: 112px; }
   .panel-foot { border-top: 1px solid var(--_rule); }
   .state { border-top: 1px solid var(--_rule); background: var(--_panel); overflow-wrap: anywhere; }
-  .state h3 span { font-size: .8em; font-weight: 400; color: var(--_muted); margin-left: 4px; }
+  .state h3 span { display: inline-block; font-size: .8em; font-weight: 400; color: var(--_muted); margin-left: 4px; }
   .state dl { grid-template-columns: max-content 1fr; }
   .bank-value { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .bank-toggle { padding: 3px 8px; min-height: 26px; font-size: 11px; }
@@ -79,6 +79,8 @@ export const inspectorCSS: string = `
   table { width: 100%; border-collapse: collapse; text-align: left; margin-top: 12px; font: 13px/1.4 var(--_mono); }
   th, td { border-bottom: 1px solid var(--_rule); padding: 6px 8px 6px 0; }
   th { color: var(--_muted); font-weight: 500; font-size: 11px; }
+  /* Headings and numbers stay whole; a long signal name is the cell that wraps. */
+  th, td:not(:first-child) { white-space: nowrap; }
   @container (max-width: 700px) {
     .panels { grid-template-columns: minmax(0, 1fr); }
     .panel + .panel { border-left: none; border-top: 1px solid var(--_rule); }
