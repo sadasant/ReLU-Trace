@@ -20,8 +20,9 @@ The package is unchanged.
 - Tests for the new machines, which replay every stored push as a legal Sokoban move, and browser tests for the new places and for the walk from one notebook to the other.
 
 ### Changed
-- What is written above the drawing takes the same room on every sentence, so the drawing no longer moves down when a sentence is longer, or when what stands beside it grows. On a wide screen 740px tall or more it also stays put when the tutorial hands over to the reader. A phone 620px tall or under has no room to spare for any of this.
+- What is written above the drawing takes the same room on every sentence, so the drawing no longer moves down when a sentence is longer, or when what stands beside it grows. On a screen 740px tall or more, a phone included, it also stays put when the tutorial hands over to the reader. A phone 620px tall or under has no room to spare for any of this.
 - A map with more places than fit across names every other place above its mark.
+- On a screen 1072px wide or more the map takes the page's width, and the networks from Neurons by Hand stand beside the trail under their name, not in a row of their own. The map is then 107px tall, not 203px, and stays on the screen above the page after a walk in a window 788px tall or more. It needed 884px. The Sokoban notebook's seven rooms fit across without names above their marks.
 - A tick that ran eight gates or more draws its diamonds smaller, and two long runs are drawn above one another as pips.
 - On a phone, a gate that adds up four terms or more writes them two abreast.
 - The playground plays a tick in the order it ran: the window slides to the tick, the gates are sketched one after another, the machine's ring travels along the hop, and the written cells are inked over what they held.
