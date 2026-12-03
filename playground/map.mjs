@@ -17,7 +17,6 @@ const glyphs = {
   custom: 'M-3 -7C-6 -7 -4 -1 -7 0C-4 1 -6 7 -3 7M3 -7C6 -7 4 -1 7 0C4 1 6 7 3 7',
 };
 const narrow = matchMedia('(max-width: 600px)');
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function mountMap(holder, { onTravel }) {
   let current = order[0];
@@ -79,7 +78,7 @@ export function mountMap(holder, { onTravel }) {
       legs.push(trails[forward ? `${order[index]}>${order[index + 1]}` : `${order[index - 1]}>${order[index]}`]);
     }
     holder.classList.add('walking');
-    if (calm.matches || !legs.length) return Promise.resolve();
+    if (!legs.length) return Promise.resolve();
     const duration = Math.min(1400, 480 + 260 * legs.length);
     return new Promise(resolve => {
       const start = performance.now();

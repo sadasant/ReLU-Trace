@@ -2,6 +2,18 @@
 
 All notable changes to `relu-trace` are documented in this file.
 
+## [Unreleased]
+
+The package is unchanged.
+
+### Changed
+- The playground plays a tick in the order it ran: the window slides to the tick, the gates are sketched one after another, the machine's ring travels along the hop, and the written cells are inked over what they held.
+- Holding a gate shows what it cost: the computed value spills out of the diamond, its dot drops to the floor of the plot, and the ticks the run lost fall off the band. Releasing it brings them back.
+- The dot of the single ReLU slides along the bend, and the sketches beside the introduction and under "Three things to look at" draw themselves.
+- Walking to another place turns the notebook's page about its holes, as paper: the sheet is opaque, its free edge lifts first and it bends as it goes. Walking on turns the page over and the next machine is drawn on the blank page underneath; walking back turns the earlier page, already drawn, back over.
+- A redraw that is not a tick, such as picking a gate, no longer redraws the hop and the machine's ring.
+- The motion always plays: the playground no longer switches it off when the browser asks for reduced motion.
+
 ## [0.2.0] - 2026-12-03
 
 The package is now headless: it runs and inspects machines and draws nothing. The inspector panel moved out of the package into an example file. The playground is redrawn on `inspect`, and the README and guides are rewritten around what it taught.

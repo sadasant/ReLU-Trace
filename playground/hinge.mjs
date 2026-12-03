@@ -2,6 +2,7 @@
 // Small beside a gate's equation, and large with a dot to drag for the place that is one gate alone.
 import { el, svg } from './ink.mjs';
 import { equationOf, signed } from './model.mjs';
+import { glide } from './motion.mjs';
 
 /** The sum behind a gate, one term per line, in the order of its equation. */
 export function terms(gate) {
@@ -47,12 +48,13 @@ export function hinge(gate, held) {
   );
   if (held && gate.activation > 0) {
     // Held: the gate computed the hollow dot, and the machine was given the solid one on the floor.
+    // `--fall` is how far the solid dot is from where it was a press ago, for the moment it is held or released.
     plot.append(
       svg('circle', { class: 'dot hollow', cx: x, cy: y, r: 4.5 }),
-      svg('path', { class: 'on fresh', pathLength: 1, d: `M${x} ${y + 7}V${y0 - 8}M${x - 4} ${y0 - 13}L${x} ${y0 - 7}L${x + 4} ${y0 - 13}` }),
-      svg('circle', { class: 'dot', cx: x, cy: y0, r: 4.5 }),
+      svg('path', { class: 'on drop', pathLength: 1, d: `M${x} ${y + 7}V${y0 - 8}M${x - 4} ${y0 - 13}L${x} ${y0 - 7}L${x + 4} ${y0 - 13}` }),
+      svg('circle', { class: 'dot given', cx: x, cy: y0, r: 4.5, style: `--fall:${(y - y0).toFixed(1)}px` }),
     );
-  } else plot.append(svg('circle', { class: 'dot', cx: x, cy: y, r: 4.5 }));
+  } else plot.append(svg('circle', { class: 'dot', cx: x, cy: y, r: 4.5, style: `--fall:${(y0 - y).toFixed(1)}px` }));
   return plot;
 }
 
@@ -154,10 +156,18 @@ export function mount(stage) {
   });
   stage.addEventListener('pointermove', event => dragging && move(event));
   for (const name of ['pointerup', 'pointercancel']) stage.addEventListener(name, () => (dragging = false));
+  const spot = view => [X0 + view.gate.sum * UNIT, Y0 - view.gate.activation * UNIT];
   return {
     update(place, view, ctx) {
+      // The dot slides along the bend from where it was, turning the corner at zero when it crosses it.
+      const from = last && last[0] === place && !ctx.arriving ? last[1] : undefined;
       last = [place, view, ctx];
       stage.replaceChildren(dial(place, view, ctx));
+      if (!from || from.gate.sum === view.gate.sum) return;
+      const crosses = Math.min(from.gate.sum, view.gate.sum) < 0 && Math.max(from.gate.sum, view.gate.sum) > 0;
+      const points = [spot(from), ...(crosses ? [[X0, Y0]] : []), spot(view)];
+      // The knob is placed by its transform attribute, which a CSS transform replaces, so the dot inside it is what moves.
+      glide(stage.querySelector('.knob .dot'), points, { duration: Math.min(360, 110 + 50 * Math.abs(view.gate.sum - from.gate.sum)) });
     },
   };
 }

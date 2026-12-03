@@ -17,11 +17,6 @@ async function walkTo(page, name) {
   await expect(page.getByRole('button', { name: new RegExp(`^${name}:.* You are here\\.$`) })).toBeVisible();
 }
 
-test.beforeEach(async ({ page }) => {
-  // Without motion, a walk, a scroll and a played run all finish at once.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-});
-
 test('one gate: dragging the sum across zero is what moves the tutorial on', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Go to the playground' }).click();
@@ -103,7 +98,9 @@ test('a branch: the reader guesses the hop, picks the gate, holds it, and is the
   await expect(cells(page, 'visits, held run')).toHaveText(['1', '0', '0', '0', '0', '0', '0', '0']);
   await expect(page.getByRole('list', { name: /pointers/ })).toHaveCount(0);
   await button(page, 'hasNext, output 0, held at 0').click();
-  await expect(margin(page)).toHaveText('Released. Tick 3: position 2 → 0, cursor 2 → 3, visits[2] ← 2. The machine halted.');
+  // Released, the original run is played to its end, a tick a second.
+  await expect(margin(page)).toHaveText('Released. The run is the original one again.');
+  await expect(margin(page)).toHaveText('Tick 3: position 2 → 0, cursor 2 → 3, visits[2] ← 2. The machine halted.');
 
   // The tutorial ends by closing itself and setting a task, which the page checks.
   await button(page, 'your turn').click();
@@ -321,12 +318,55 @@ test('clicking marks on a dense tick band selects those ticks', async ({ page })
 
   for (const [tick, message] of [[30, 'Tick 30: nothing changed.'], [0, 'Before the first tick.'], [64, 'Out of ticks: the budget is 64.']]) {
     const mark = button(page, `Tick ${tick}`);
-    await mark.scrollIntoViewIfNeeded();
-    // Click the actual center rather than having Playwright search for an unobstructed point.
-    const box = await mark.locator('circle.hit').boundingBox();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(margin(page)).toContainText(message);
+    // The page may still be scrolling to the place just walked to, so a click that was aimed while it moved is aimed again.
+    await expect(async () => {
+      await mark.scrollIntoViewIfNeeded();
+      // Click the actual center rather than having Playwright search for an unobstructed point.
+      const box = await mark.locator('circle.hit').boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(margin(page)).toContainText(message, { timeout: 1000 });
+    }).toPass();
   }
+});
+
+test('a tick is played from where the machine stood and ends on the cell it hopped to', async ({ page }) => {
+  /** How far the machine's ring is from a cell of the drawing, in pixels, moving or not. With `step`, in the very instant step is pressed. */
+  const ringFrom = (cell, step = false) =>
+    page.evaluate(
+      ([cell, step]) => {
+        if (step) document.querySelector('[data-key="Forward one tick"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        const [ring, mark] = ['#stage .machine', `#stage [data-key="cell-${cell}"]`].map(selector => {
+          const box = document.querySelector(selector).getBoundingClientRect();
+          return [box.x + box.width / 2, box.y + box.height / 2];
+        });
+        return Math.round(Math.hypot(ring[0] - mark[0], ring[1] - mark[1]));
+      },
+      [cell, step],
+    );
+  // The ring is a pencil loop about its cell, so it is on a cell when it is within a few pixels of it. Cells 1 and 4 are far apart.
+  const ON = 10;
+  await page.goto('/');
+  await walkTo(page, 'Pointer chase');
+  await button(page, 'tutorial').click();
+  await expect(margin(page)).toContainText('Tutorial closed.');
+  await expect.poll(() => ringFrom(1)).toBeLessThanOrEqual(ON);
+  expect(await ringFrom(4)).toBeGreaterThan(60);
+
+  // In the instant of the press the drawing is already the new one, and the ring has not left the cell it stood on.
+  expect(await ringFrom(1, true)).toBeLessThanOrEqual(ON);
+  await expect(margin(page)).toHaveText('Tick 1: position 1 → 4, cursor 0 → 1, visits[0] ← 1.');
+  await expect(cells(page, 'visits')).toHaveText(['1', '0', '0', '0', '0', '0', '0', '0']);
+  // It travels, and comes to rest on the cell it hopped to.
+  await expect.poll(() => ringFrom(4)).toBeLessThanOrEqual(ON);
+
+  // A second and third press before the motion is over cut it short. Nothing is skipped or left half-way.
+  await page.evaluate(() => {
+    for (let press = 0; press < 2; press++) document.querySelector('[data-key="Forward one tick"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await expect(margin(page)).toHaveText('Tick 3: position 2 → 0, cursor 2 → 3, visits[2] ← 2. The machine halted.');
+  await expect(cells(page, 'visits')).toHaveText(['1', '4', '2', '0', '0', '0', '0', '0']);
+  await button(page, 'Tick 1').click();
+  await expect.poll(() => ringFrom(4)).toBeLessThanOrEqual(ON);
 });
 
 test('the arrow lands on the whole notebook page, on a phone as on a desktop', async ({ page }) => {
@@ -340,13 +380,14 @@ test('the arrow lands on the whole notebook page, on a phone as on a desktop', a
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole('link', { name: 'Go to the playground' }).click();
     await expect(page.locator('#table'), `at ${width}×${height}`).toBeInViewport({ ratio: 1 });
-    // Nothing of the introduction is left above the page: the map, or the page itself, starts the screen under a small margin.
-    const top = await page.evaluate(() => {
-      const map = document.getElementById('map').getBoundingClientRect();
-      const table = document.getElementById('table').getBoundingClientRect();
-      return Math.min(Math.abs(map.top), Math.abs(table.top));
-    });
-    expect(top, `at ${width}×${height}`).toBeLessThanOrEqual(8);
+    // Nothing of the introduction is left above the page: once the scroll has come to rest, the map, or the page itself, starts the screen under a small margin.
+    const top = () =>
+      page.evaluate(() => {
+        const map = document.getElementById('map').getBoundingClientRect();
+        const table = document.getElementById('table').getBoundingClientRect();
+        return Math.min(Math.abs(map.top), Math.abs(table.top));
+      });
+    await expect.poll(top, `at ${width}×${height}`).toBeLessThanOrEqual(8);
   }
 });
 
