@@ -374,7 +374,7 @@ export const places = {
         chapter: 'inspect',
       },
       {
-        say: 'distance[1] is 3 now and parent[1] is 2: A is reached through B. The fewest roads are not the shortest way.',
+        say: 'distance[1] is 3 and parent[1] is 2: A goes through B. More roads, but a shorter way.',
         tick: 6,
         show: 'memory',
         banks: ['distance', 'parent'],

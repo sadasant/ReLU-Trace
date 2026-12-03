@@ -405,6 +405,22 @@ test('the arrow lands on the whole notebook page, on a phone as on a desktop', a
   }
 });
 
+/**
+ * Half a second after a walk arrives, the page lets go of the height it held and scrolls onto the screen. A press made as
+ * that scroll starts lands beside its mark, so wait until the page has let go and two looks in a row find it where it was.
+ */
+async function atRest(page) {
+  await expect.poll(() => page.evaluate(() => document.getElementById('table').style.minHeight)).toBe('');
+  let last;
+  const still = async () => {
+    const now = await page.evaluate(() => scrollY);
+    const same = now === last;
+    last = now;
+    return same;
+  };
+  await expect.poll(still).toBe(true);
+}
+
 /** Walks the places of one page at one size, through each tutorial and into its task, and says where the notebook page outgrew the screen. */
 async function fitsOneScreen(page, path, places, [width, height]) {
   await page.setViewportSize({ width, height });
@@ -415,7 +431,10 @@ async function fitsOneScreen(page, path, places, [width, height]) {
     expect(await sideways(page), `${where}, at ${width}×${height}`).toBeLessThanOrEqual(0);
   };
   for (const [index, place] of places.entries()) {
-    if (index || path === '/') await walkTo(page, place);
+    if (index || path === '/') {
+      await walkTo(page, place);
+      await atRest(page);
+    }
     const count = page.getByText(/^\d+ of \d+$/);
     const frames = Number((await count.textContent()).split(' of ')[1]);
     for (let frame = 1; frame <= frames; frame++) {
