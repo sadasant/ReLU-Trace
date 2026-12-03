@@ -209,11 +209,16 @@ function land() {
   (fits ? $('map') : table).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+// Walks are counted, so that one that is overtaken by the next leaves the page to it.
+let walks = 0;
+
 /** Walk to another place: the page is turned, the ring walks the trail, and the new machine is drawn on the page that is now on top. */
 async function travel(key) {
   if (state.busy || !key || key === state.key) return;
   state.busy = true;
+  const walk = ++walks;
   stopBeats();
+  table.classList.remove('arriving');
   // The page keeps its height while it is empty, so nothing below it moves.
   table.style.minHeight = `${table.offsetHeight}px`;
   if ($('map').getBoundingClientRect().top < 0) $('map').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -236,7 +241,10 @@ async function travel(key) {
     show();
     map.arrive(key);
     table.classList.replace('leaving', 'arriving');
+    // The reader has arrived and may walk on at once. If they do, that walk takes over the page while this one is still drawing it.
+    state.busy = false;
     await wait(520);
+    if (walk !== walks) return;
     table.classList.remove('arriving');
   } else {
     // Walking back: the earlier page, already drawn, is turned back over this one, which lies flat until it is covered.

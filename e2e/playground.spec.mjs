@@ -56,6 +56,20 @@ test('one gate: dragging the sum across zero is what moves the tutorial on', asy
   await expect(page.getByRole('button', { name: 'Walk to One ReLU: one gate, finished' })).toBeVisible();
 });
 
+test('a walk can be followed by another in the instant the map says you are there', async ({ page }) => {
+  await page.goto('/');
+  await walkTo(page, 'Pointer chase');
+  await walkTo(page, 'Shortest-path relaxation');
+  await expect(heading(page, 'Shortest-path relaxation')).toBeVisible();
+  await walkTo(page, 'One ReLU');
+  await walkTo(page, 'Pointer chase');
+  await expect(heading(page, 'Pointer chase')).toBeVisible();
+  // The page that was overtaken left nothing behind: one page, drawn, at its own height.
+  await expect(page.getByText('The middle is the machine’s memory')).toBeVisible();
+  await expect(page.locator('#table')).not.toHaveClass(/leaving|arriving/);
+  await expect(page.locator('#table')).toHaveAttribute('style', '');
+});
+
 test('a branch: the reader guesses the hop, picks the gate, holds it, and is then set a task', async ({ page }) => {
   await page.goto('/');
   await walkTo(page, 'Pointer chase');
@@ -392,7 +406,8 @@ test('the arrow lands on the whole notebook page, on a phone as on a desktop', a
 });
 
 test('the page fits one screen at every step, and never scrolls sideways', async ({ page }) => {
-  test.slow();
+  // Every walk and every tick is played, at five sizes.
+  test.setTimeout(180_000);
   // The smallest phone, a phone with the browser's bars showing, a current phone, a short laptop, and a desktop.
   for (const [width, height] of [
     [320, 568],

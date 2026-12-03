@@ -12,6 +12,7 @@ The package is unchanged.
 - The dot of the single ReLU slides along the bend, and the sketches beside the introduction and under "Three things to look at" draw themselves.
 - Walking to another place turns the notebook's page about its holes, as paper: the sheet is opaque, its free edge lifts first and it bends as it goes. Walking on turns the page over and the next machine is drawn on the blank page underneath; walking back turns the earlier page, already drawn, back over.
 - A redraw that is not a tick, such as picking a gate, no longer redraws the hop and the machine's ring.
+- A walk asked for in the half second after arriving at a place is no longer dropped.
 - The motion always plays: the playground no longer switches it off when the browser asks for reduced motion.
 
 ## [0.2.0] - 2026-12-03
