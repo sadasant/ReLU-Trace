@@ -43,7 +43,8 @@ function colors(zone, place, view, ctx, wobble, local) {
     const { red: r, green: g, blue: b } = initial.registers;
     const mark = seat(C - 51 + index * 34, C + 72, `ball-mark${index === ctx.ball ? ' current' : ''}`, key);
     put(mark, svg('circle', { class: 'ball', r: 7, style: `fill:rgb(${r} ${g} ${b})` }), index === ctx.ball && stroke(loop(0, 0, 11, wobble), 'here', 6));
-    if (ctx.can(key) && index !== ctx.ball) pressable(mark, ctx, key, `Try ${name}: red ${r}, green ${g}, blue ${b}`, 14, () => ctx.setBall(index));
+    // The ball being looked at can be pressed too. It says that it is the one, and the keyboard keeps its place on it.
+    if (ctx.can(key)) pressable(mark, ctx, key, `Try ${name}: red ${r}, green ${g}, blue ${b}`, 14, () => ctx.setBall(index)).setAttribute('aria-pressed', String(index === ctx.ball));
     put(zone, mark);
   });
 }
@@ -78,7 +79,8 @@ function roads(zone, place, view, _ctx, wobble, local) {
     );
   }
   // The road this tick offered, drawn as an arrow from the stop that offered to the stop that was asked.
-  if (offered) {
+  // A held run can read road 0, which goes from Camp to Camp: there is no arrow to draw.
+  if (offered && offered[0] !== offered[1]) {
     const [a, b] = offered.map(at);
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const [ux, uy] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
@@ -108,6 +110,8 @@ function gridOf({ columns, rows }) {
 }
 const ROOM = gridOf(room);
 const trail = (grid, path, wobble) => path.map((at, index) => `${index ? 'L' : 'M'}${pt(grid.centre(at)[0] + wobble(0.7), grid.centre(at)[1] + wobble(0.7))}`).join(' ');
+/** Whether two squares are side by side. A square off the grid is beside nothing. */
+const sideBySide = ({ columns, cells }, a, b) => b >= 0 && b < cells && Math.abs((a % columns) - (b % columns)) + Math.abs(Math.floor(a / columns) - Math.floor(b / columns)) === 1;
 /** An arrow from one square towards the one beside it: it starts `lead` from the first centre and ends `stop` short of the second. */
 function between(grid, from, to, head, [lead, stop]) {
   const [[x1, y1], [x2, y2]] = [grid.centre(from), grid.centre(to)];
@@ -182,7 +186,7 @@ function walked(ticks, start, until = ticks.length) {
 }
 const distanceReads = (tick, cells = ROOM.cells) => new Set((tick?.reads ?? []).filter(entry => entry.bank === 'distance').map(entry => entry.address % cells));
 const afterPush = (crate, target, started, distance, player) =>
-  crate === target ? 'on target' : started !== crate ? 'pushed' : distance[player] === 0 ? 'behind the crate' : `${distance[player]} to go`;
+  crate === target ? 'on target' : started !== crate ? 'pushed' : distance[player] === 0 ? 'behind the crate' : distance[player] === room.blocked ? 'no way known' : `${distance[player]} to go`;
 
 /** One crate, one field: the room of the playground's introduction to Sokoban. */
 function crates(zone, place, view, ctx, wobble, local) {
@@ -219,7 +223,9 @@ function boards(zone, place, view, ctx, wobble, local) {
   // Which crate this board pushes and where to, read from the board as push reads it. A run that has ended has no push left.
   const over = view.tick === view.ticks.length && view.status === 'halt';
   const job = over ? undefined : here[which[board]];
-  const pushTo = over ? undefined : job - room.columns * pushNorth[board] + pushEast[board] + room.columns * pushSouth[board] - pushWest[board];
+  const to = over ? undefined : job - room.columns * pushNorth[board] + pushEast[board] + room.columns * pushSouth[board] - pushWest[board];
+  // In a held run a crate can stand where its board did not expect it, and its push would leave the room: then no arrow is drawn.
+  const pushTo = to !== undefined && sideBySide(ROOM, job, to) ? to : undefined;
   drawRoom(zone, ctx, wobble, local, {
     quiet: true,
     funnel: place.draw === 'funnel',

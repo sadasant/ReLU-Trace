@@ -480,7 +480,7 @@ export const places = {
         chapter: 'compare',
       },
       {
-        say: 'It still gets behind the crate and pushes it home, another way round. From every square, some neighbour is one closer.',
+        say: 'It still pushes the crate home, another way round: every square has a neighbour that is closer.',
         tick: 9,
         hold: { tick: 1, instruction: 'walk', signal: 'south' },
         play: [2, 3, 4, 5, 6, 7, 8, 9],
@@ -518,7 +518,7 @@ function storedRoom(lab, lesson) {
   return {
     ...lab,
     kind: 'boards',
-    parts: 'push',
+    parts: { by: 'push', opens: true },
     short: lab.name,
     lesson,
     description: `${counted[many]} crate${many === 1 ? '' : 's'}, and ${lab.boards} boards stored before play: one for each push.`,
@@ -538,7 +538,10 @@ function chapter(lab, lesson, goal) {
     ...storedRoom(lab, lesson),
     frames: [
       {
-        say: `${counted[many]} crate${many === 1 ? '' : 's'} to bring home. Before play, ${lab.boards} boards were stored: one for each push of the plan.`,
+        say:
+          many === 1
+            ? `One crate to bring home. Before play, ${lab.boards} boards were stored: one for each push of the plan.`
+            : `${counted[many]} crates: the inked one is pushed first. Before play, ${lab.boards} boards were stored, one per push.`,
         tick: 0,
         focus: ['middle'],
         chapter: 'read',
@@ -567,7 +570,7 @@ function chapter(lab, lesson, goal) {
         ask: { enable: ['step'], prompt: 'press step' },
       },
       {
-        say: 'push read its board for which crate and which way, moved it, and turned to board 2. Every distance changed.',
+        say: 'push read its board, moved the crate, and turned to board 2. Every distance changed.',
         tick: first,
         focus: ['middle', 'ring'],
         show: 'memory',
@@ -586,7 +589,7 @@ function chapter(lab, lesson, goal) {
         ask: { enable: ['hold'], prompt: 'press it again' },
       },
       {
-        say: `The run stops after one push: ${first} ticks where there were ${run.ticks.length}. A stored plan can be cut short, and the machine cannot tell.`,
+        say: `It stops after one push: ${first} ticks, not ${run.ticks.length}. A stored plan can be cut short, and no gate can tell.`,
         tick: first,
         gate: 'more',
         hold,
@@ -682,7 +685,7 @@ function orderRoom(lab) {
     goal: {
       say: 'Your turn. Stop the upper crate on the near ring.',
       met: view => Boolean(view.clamp) && view.status === 'halt' && view.final.ram.crates.join() === [lab.targets[1], lab.initial.ram.crates[1]].join(),
-      done: 'It is on a ring, and the lower crate can no longer reach the other. No gate can tell: the order lived in the plan.',
+      done: 'It is on a ring, and it walls the lower crate off from the other. No gate can tell: the order lived in the plan.',
     },
   };
 }
@@ -692,13 +695,15 @@ function fieldRoom(lab) {
   const run = inspect(lab.machine, lab.initial, { limit: lab.limit });
   const passes = run.ticks.filter(tick => tick.instruction === 'again').map(tick => tick.tick);
   const taken = run.ticks.find(tick => tick.transition.writes.length).tick;
+  // How long the last pass is: every pass reads every road once.
+  const pass = passes.at(-1) - passes.at(-2);
   const hold = { instruction: 'again', signal: 'go' };
   const { crate } = lab.initial.registers;
   const unreached = run.stateAfter(passes[0]).ram.distance.filter((value, at) => value === lab.grid.blocked && at !== crate).length;
   return {
     ...lab,
     kind: 'field',
-    parts: 'again',
+    parts: { by: 'again', opens: false },
     short: 'The field',
     lesson: 'the field',
     description: 'Nine squares, and no field stored. The machine makes one by gates, as the road home found its distances, then walks and pushes.',
@@ -754,9 +759,10 @@ function fieldRoom(lab) {
       },
     ],
     goal: {
-      say: 'Your turn. End the run sooner, with the crate still home.',
-      met: view => Boolean(view.clamp) && view.status === 'halt' && view.final.registers.crate === lab.target && view.ticks.length < run.ticks.length,
-      done: `Pass ${passes.length} improved nothing: it was only there to find that out. Without it the run is ${passes[1] - passes[0]} ticks shorter.`,
+      say: `Your turn. Skip pass ${passes.length}, with the crate still home.`,
+      // Other holds end the run sooner too, by skipping a walk or the push. Only a run that is one pass shorter has skipped the pass.
+      met: view => Boolean(view.clamp) && view.status === 'halt' && view.final.registers.crate === lab.target && view.ticks.length === run.ticks.length - pass,
+      done: `Pass ${passes.length} improved nothing: it was only there to find that out. Without it the run is ${pass} ticks shorter.`,
     },
   };
 }
@@ -769,7 +775,7 @@ function eightRoom(lab) {
     ...storedRoom(lab, 'eight crates'),
     frames: [
       {
-        say: 'Eight crates, one push each. From here on, only squares closer than the player keep their number.',
+        say: 'Eight crates, one push each. From here on, only the player and squares closer keep their number.',
         tick: 0,
         focus: ['middle'],
         chapter: 'read',
@@ -836,7 +842,7 @@ function scatterRoom(lab) {
     goal: {
       say: 'Your turn. Leave exactly one crate short of home.',
       met: view => Boolean(view.clamp) && view.status === 'halt' && homeIn(lab, view.final) === 7,
-      done: 'Seven are home. The last crate’s boards are still in memory, and nothing will read them.',
+      done: `Seven are home and one is not. All ${lab.boards} boards are still in memory; no gate can tell.`,
     },
   };
 }

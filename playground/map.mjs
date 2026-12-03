@@ -96,8 +96,8 @@ export function mountMap(holder, { onTravel }) {
         stroke(page ? `${box(-13, -13, 26, 26, wobble, 0.7)} M7 -13L13 -7` : loop(0, 0, 14, wobble), done.has(key) || here ? 'on seen' : 'on'),
         svg('path', { class: 'glyph', d: glyphs[key] }),
         names.map((text, index) => label(0, above(key) ? -24 - (names.length - 1 - index) * 15 : 34 + index * 15, text, here ? '' : 'off')),
-        // A finished place keeps a pencil tick.
-        done.has(key) && svg('path', { class: 'tick', d: 'M9 -15.5L12.6 -11L19.5 -21' }),
+        // A finished place keeps a pencil tick, on the side its name is not.
+        done.has(key) && svg('path', { class: 'tick', d: above(key) ? 'M9 16.5L12.6 21L19.5 11' : 'M9 -15.5L12.6 -11L19.5 -21' }),
       );
       const title = `${place.name}: ${place.lesson}${done.has(key) ? ', finished' : ''}`;
       press(mark, here ? `${title}. You are here.` : `Walk to ${title}`, () => onTravel(key));

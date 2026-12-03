@@ -20,5 +20,7 @@ await cp(atRoot('playground/fonts'), atRoot('site/fonts'), { recursive: true });
 const notebook = /<!-- notebook:[^\n]*-->\n([\s\S]*?)[ \t]*<!-- \/notebook -->\n/.exec(await readFile(atRoot('playground/index.html'), 'utf8'));
 const sokoban = await readFile(atRoot('playground/sokoban.html'), 'utf8');
 if (!notebook || !sokoban.includes('<!-- notebook -->')) throw new Error('Expected the notebook between its comments in index.html, and its place marked in sokoban.html');
-await writeFile(atRoot('site/sokoban.html'), sokoban.replace(/[ \t]*<!-- notebook -->\n/, () => notebook[1]));
+const page = sokoban.replace(/[ \t]*<!-- notebook -->\r?\n/, () => notebook[1]);
+if (page === sokoban) throw new Error('The notebook was not put into sokoban.html: its mark has to stand on a line of its own');
+await writeFile(atRoot('site/sokoban.html'), page);
 console.log('Static playground built in site/');

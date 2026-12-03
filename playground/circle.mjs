@@ -38,7 +38,8 @@ function pressable(mark, ctx, key, name, radius, handler) {
 /** The outer band is time: one numeral per tick, a window on the tick being looked at, and how the run ends. */
 function band(zone, view, ctx, wobble, local, place) {
   const total = view.ticks.length;
-  const stepOf = count => Math.min(45, 360 / (count + 2.4));
+  // A run of more than about sixty ticks keeps 13° between its last tick and tick 0, which is what the mark of how it ends needs.
+  const stepOf = count => Math.min(45, 360 / (count + 2.4), 347 / count);
   const step = stepOf(total);
   // Where the last drawing stood: its tick, when the band is spaced as it was, and how many ticks its run had.
   const from = local.from;
@@ -74,25 +75,30 @@ function band(zone, view, ctx, wobble, local, place) {
     const back = local.released && index > before;
     const mark = seat(...polar(C, C, BAND, angle(index)), `tick-mark${now ? ' now' : index < view.tick ? ' past' : ''}${back ? ' returned' : ''}`, key);
     if (back) mark.style.setProperty('--order', Math.min(index - before - 1, 12));
+    // A tick the tutorial asks for is written out and given room to be pressed, however close together the ticks are.
+    const asked = ctx.asked(key);
+    // A numbered tick that would be written over the tick being looked at gives up its numeral: a digit is 7.2 wide, a degree 2.8.
+    const clear = Math.abs(index - view.tick) * step * 2.8 >= 7.2 * String(Math.max(index, view.tick)).length + 2;
     mark.append(
-      now || index % every === 0
+      now || asked || (index % every === 0 && clear)
         ? svg('text', { y: 5, 'text-anchor': 'middle', class: 'numeral', text: index })
         : svg('circle', { class: 'pip', r: 1.2 }),
     );
-    if (ctx.can(key)) pressable(mark, ctx, key, `Tick ${index}`, radius, () => ctx.setTick(index));
+    if (ctx.can(key)) pressable(mark, ctx, key, `Tick ${index}`, asked ? Math.max(radius, 12) : radius, () => ctx.setTick(index));
     zone.append(mark);
   }
-  // A run in parts, such as a board per push, has its band cut where each part ends, and the part being played is inked
-  // along the band's inner edge. A tick shows the state after it, so the tick that ends a part already belongs to the next.
+  // A run in parts, such as a board per push, has its band cut between the parts, and the part being played is inked
+  // along the band's inner edge. A tick shows the state after it. So a tick that `opens` a part, as a push shows the board
+  // it turned to, has the cut before it; a tick that closes one, as the end of a pass, has the cut after it.
   if (place.parts) {
-    const ends = view.ticks.filter(tick => tick.instruction === place.parts && tick.tick < total).map(tick => tick.tick);
-    for (const end of ends) {
-      const at = angle(end) + step / 2;
-      zone.append(svg('path', { class: 'part-cut', d: `M${pt(...polar(C, C, 150.5, at))} L${pt(...polar(C, C, 169.5, at))}` }));
+    const { by, opens } = place.parts;
+    const turns = view.ticks.filter(tick => tick.instruction === by && tick.tick < total).map(tick => tick.tick);
+    const edge = tick => (tick === 0 ? angle(0) : tick === total ? angle(total) : angle(tick) + (opens ? -step / 2 : step / 2));
+    for (const turn of turns) {
+      zone.append(svg('path', { class: 'part-cut', d: `M${pt(...polar(C, C, 150.5, edge(turn)))} L${pt(...polar(C, C, 169.5, edge(turn)))}` }));
     }
-    const edge = tick => (tick === 0 ? angle(0) : tick === total ? angle(total) : angle(tick) + step / 2);
-    const from = ends.findLast(end => end <= view.tick) ?? 0;
-    const to = ends.find(end => end > view.tick) ?? total;
+    const from = turns.findLast(turn => (opens ? turn <= view.tick : turn < view.tick)) ?? 0;
+    const to = turns.find(turn => (opens ? turn > view.tick : turn >= view.tick)) ?? total;
     if (view.tick < total) zone.append(svg('path', { class: 'part-now', d: arc(149, edge(from), edge(to)) }));
   }
   // The window: two short strokes across the band, either side of the tick being looked at.
@@ -107,7 +113,8 @@ function band(zone, view, ctx, wobble, local, place) {
   zone.append(frame);
   if (slides) local.later.push(() => spin(frame, (was - view.tick) * step));
   // How the run ends, just past its last tick: a square for a halt, a wall for the budget, a cross for a failed tick.
-  const end = angle(total) + Math.max(10, Math.min(step * 0.55, 15));
+  // It never goes past the middle of what is left of the band before tick 0 comes round again.
+  const end = angle(total) + Math.min(Math.max(10, Math.min(step * 0.55, 15)), (360 - total * step) / 2);
   const [x, y] = polar(C, C, BAND, end);
   const reached = view.tick === total ? ' reached' : '';
   if (view.status === 'halt') zone.append(stroke(box(x - 4.5, y - 4.5, 9, 9, wobble, 0.5), `end halt${reached}`));
@@ -375,7 +382,7 @@ function runs(view) {
   const summary = `The original run has ${view.original.ticks.length} ticks and ${endings[view.original.status]}. The held run has ${view.ticks.length} and ${endings[view.status]}.`;
   return svg(
     'svg',
-    { viewBox: `0 0 ${Math.max(250, 184 + most * gap)} 52`, class: 'ink runs', role: 'img', 'aria-label': summary },
+    { viewBox: `0 0 ${Math.max(250, 170 + (gap < 20 ? 14 : 0) + most * gap)} 52`, class: 'ink runs', role: 'img', 'aria-label': summary },
     row('original', view.original.ticks, view.original.status, 12, 'plan'),
     row('held', view.ticks, view.status, 40, 'on'),
   );

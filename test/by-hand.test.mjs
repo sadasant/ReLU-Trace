@@ -63,7 +63,10 @@ test('one crate: every step is to a square beside the player, and the crate is p
 test('the Sokoban notebook: each stored plan replays as legal moves that bring every crate home', () => {
   const rooms = further();
   assert.deepEqual(Object.keys(rooms), ['turn', 'pair', 'three', 'order', 'field', 'eight', 'scatter']);
-  // Every room but the one that makes its own field plays a stored plan.
+  // Every room but the one that makes its own field plays a stored plan. The page and the guides say how long each plan is.
+  const stored = Object.fromEntries(Object.entries(rooms).filter(([, lab]) => lab.boards).map(([name, lab]) => [name, lab.boards]));
+  assert.deepEqual(stored, { turn: 4, pair: 6, three: 7, order: 5, eight: 8, scatter: 26 });
+  assert.deepEqual(['eight', 'scatter'].map(name => inspect(rooms[name].machine, rooms[name].initial, { limit: rooms[name].limit }).ticks.length), [40, 134]);
   for (const [name, lab] of Object.entries(rooms).filter(([, lab]) => lab.boards)) {
     const run = inspect(lab.machine, lab.initial, { limit: lab.limit });
     assert.equal(run.status, 'halt', name);
@@ -80,6 +83,8 @@ test('the Sokoban notebook: each stored plan replays as legal moves that bring e
         continue;
       }
       pushes += 1;
+      // `shortOfHome` is the room as it stands before the last push.
+      if (pushes === lab.boards) assert.deepEqual(lab.shortOfHome, before.ram.crates, where);
       const moved = before.ram.crates.flatMap((crate, which) => (after.ram.crates[which] === crate ? [] : [[crate, after.ram.crates[which]]]));
       assert.equal(moved.length, 1, where);
       const [[old, now]] = moved;
@@ -120,7 +125,7 @@ test('the field by gates: the machine relaxes the distances a search would find,
 
   // Sent to walk after one pass, it stands on a square the field has not reached, and the walk fails where it stands.
   const early = inspect(machine, initial, { limit, clamp: { tick: passes[0], instruction: 'again', signal: 'go' } });
-  assert.notEqual(early.status, 'halt');
+  assert.equal(early.status, 'invalid');
   assert.equal(end(early).ram.distance[initial.registers.player], grid.blocked);
   assert.deepEqual([end(early).registers.player, end(early).registers.crate], [initial.registers.player, initial.registers.crate]);
   // The last pass only finds out that nothing improves. Without it the run is that much shorter and ends the same.

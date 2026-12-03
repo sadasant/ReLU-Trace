@@ -30,8 +30,8 @@ export function readout({ reddish, greenish, bluish }) {
 
 const ball = (red, green, blue) => ({ instruction: 'look', registers: { red, green, blue, reddish: 0, greenish: 0, bluish: 0 }, ram: {} });
 
-// The path lab's default map. A road is walked both ways, so each is listed twice, and the machine reads them from the last to
-// the first. Road 0 is the stop: reaching it ends a pass.
+// The path lab's default map. A road is walked both ways, so each is listed twice. They are stored reversed, and the machine
+// counts `road` down, so it reads them in the order listed here. Road 0 is the stop: reaching it ends a pass.
 export const stops = ['Camp', 'A', 'B', 'C', 'D', 'Home'];
 const UNKNOWN = 64;
 const lanes = [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 1], [2, 3, 5], [2, 4, 7], [3, 4, 1], [3, 5, 6], [4, 5, 3]];
@@ -141,7 +141,7 @@ const walking = (register, columns = room.columns) => ({
   set: { [register]: 'next' },
 });
 
-// A push north, as many times as `pushes` says: the crate and the player both go up a row.
+// A push north, as many times as `pushes` says and at least once: the crate and the player both go up a row.
 const pushing = columns => ({
   inputs: { player: 'player', crate: 'crate', pushes: 'pushes' },
   gates: [
@@ -281,7 +281,8 @@ function deliver(player, boxes, which, target) {
 /**
  * A plan that finishes one crate's journey before it starts the next: for each crate in turn, its nearest free target first.
  * When that leaves a later crate with no way home, it goes back and tries another crate or another target, so a room where the
- * order matters is still planned. It never moves a crate off a target, so a room that needs that has no plan here.
+ * order matters is still planned. A crate that has reached the target it was sent to, or that starts on one, is never moved
+ * again, so a room that needs that has no plan here.
  */
 function plan({ player, crates: start, targets }) {
   const dead = new Set();
