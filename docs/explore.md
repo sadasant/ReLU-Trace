@@ -30,6 +30,26 @@ On a phone the gate and the memory share the space under the drawing. Two tabs, 
 - **a loop** and **a bad read**: a budget stop still has a next instruction, and a failed read commits nothing.
 - **your own** takes a machine as JSON, `{ machine, initial, limit }`, in the [machine format](machine-v1.md), and draws it on the same page. Errors name the field they are about.
 
+## Three networks from Neurons by Hand
+
+Under the trail, set apart, are three pages with a folded corner. They are not more lessons about the debugger. They are networks from [Neurons by Hand](https://sadasant.github.io/neurons-by-hand/), rebuilt small as machines in [`examples/by-hand.mjs`](../examples/by-hand.mjs), to use the debugger on. Each has a tutorial and ends with a task.
+
+- **colors** is the color lab's three neurons, with its weights doubled so that every sum is a whole number. A ball goes in as red, green and blue, and the answer is the one largest score. Hold `reddish` on the first ball and no answer is left. On the mix, `190 200 30`, hold `greenish` and the answer changes to red. A lit gate was the whole reason once and not the second time.
+- **paths** is the path lab's map of six stops. Each tick offers one stop a shorter way through a neighbour, with the `saved` and `improves` gates of **a wrong write**. Hold `improves` on tick 6 and the offer is thrown away, but the run grows from 38 ticks to 57 and ends with the same distances: the next pass makes the offer again.
+- **Sokoban** is one crate. Each square of the room holds its distance to 0, the spot behind the crate. The machine steps to a neighbour that is one closer, asking north, east, south and west in that order, and pushes when none is. Hold `south` on tick 1 and it goes round another way and still brings the crate home.
+
+These are small machines after those labs, not ports of them. The path lab's own round is a circuit of 223 neurons, and the film's Sokoban network stores its plan itself.
+
+## The Sokoban notebook
+
+The Sokoban place leads to [a notebook of its own](https://sadasant.github.io/ReLU-Trace/sokoban.html), with its own map of rooms: a crate that has to turn, then two crates, then three.
+
+The plan is not found by gates. It is worked out before play, in ordinary code, and stored as **boards**: one for each push, each with the field of distances to the spot behind that push. The gates only decode it. `walk` is the instruction from the playground. `push` reads its board for which crate and which way, moves the crate, and turns to the next board.
+
+- The room shows the board the machine is on, and says which: `board 2 of 4`.
+- `at` is the player's address: a square on one of the boards, so square 24 of board 2 is `42 + 24 = 66`.
+- `more` is the bit that says a board is left. Hold it on a push and the run halts there: a stored plan can be cut short, and nothing in the machine can tell.
+
 ## The same thing in code
 
 The playground calls one function for everything on the page. To **hold** a gate here is to **clamp** a signal there:

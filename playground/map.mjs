@@ -1,13 +1,16 @@
-// The playground as a map: six places on one trail, each named for what it teaches.
+// A page's map: its places on one trail, each named for what it teaches.
 // Walking takes a moment, and the ring that means "here" walks it.
-import { label, line, loop, press, pt, stroke, svg, wobbler } from './ink.mjs';
+// The playground's map has a second group set apart under the trail: networks from Neurons by Hand, drawn as pages, not loops.
+import { arrowVia, box, label, line, loop, press, pt, stroke, svg, wobbler } from './ink.mjs';
 import { order, places } from './model.mjs';
 
 // One line of places either way. On a phone the names take two lines so that six fit across.
 const layouts = {
-  wide: { box: [700, 92], gap: 124, left: 40, rise: [22, 30], lines: 1 },
-  narrow: { box: [340, 100], gap: 56, left: 30, rise: [22, 28], lines: 2 },
+  wide: { width: 700, gap: 124, left: 40, rise: [22, 30], lines: 1, apart: { left: 288, gap: 124, rise: [132, 140], title: [118, 132] } },
+  narrow: { width: 340, gap: 56, left: 30, rise: [22, 28], lines: 2, apart: { left: 74, gap: 96, rise: [152, 158], title: [170, 114] } },
 };
+const trail = order.filter(key => !places[key].from);
+const apart = order.filter(key => places[key].from);
 const glyphs = {
   one: 'M0 -7.4L7.4 0L0 7.4L-7.4 0L.3 -7.7',
   chase: 'M-7 .5C-3 -.3 2 .6 6.5 0M2.5 -4L7 0L2.8 4.2',
@@ -15,6 +18,13 @@ const glyphs = {
   cycle: 'M5.6 -3.2A6.4 6.4 0 1 0 6.4 1.6M2.2 -4.4L5.9 -2.7L6.8 -6.8',
   invalid: 'M-5 -5L5 5M5 -5L-5 5',
   custom: 'M-3 -7C-6 -7 -4 -1 -7 0C-4 1 -6 7 -3 7M3 -7C6 -7 4 -1 7 0C4 1 6 7 3 7',
+  colors: 'M-4 -6a2.7 2.7 0 1 0 .1 0M4 -6a2.7 2.7 0 1 0 .1 0M0 1a2.7 2.7 0 1 0 .1 0',
+  roads: 'M-7 4.5L-2.5 -4L2.5 3.5L7 -4.5',
+  crates: 'M-5 -5L5 -4.8L4.8 5L-5 4.8L-4.9 -5.3M-2.6 -2.6L2.6 2.6M2.6 -2.6L-2.6 2.6',
+  // The rooms of the Sokoban notebook: a crate that turns, then one small box per crate.
+  turn: 'M5.5 6.5V-1.5C5.5 -4 4 -5 1.5 -5H-6M-2.5 -8.2L-6.2 -5L-2.5 -1.8',
+  pair: 'M-7.5 -3.5H-.5V3.5H-7.5ZM1.5 -3.5H8.5V3.5H1.5Z',
+  three: 'M-3.3 -8H3.3V-1.4H-3.3ZM-7.6 1H-1V7.6H-7.6ZM1 1H7.6V7.6H1Z',
 };
 const narrow = matchMedia('(max-width: 600px)');
 
@@ -27,29 +37,50 @@ export function mountMap(holder, { onTravel }) {
   function draw() {
     const focused = holder.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
     const layout = layouts[narrow.matches ? 'narrow' : 'wide'];
-    const [width, height] = layout.box;
-    const at = Object.fromEntries(order.map((key, index) => [key, [layout.left + index * layout.gap, layout.rise[index % 2]]]));
+    const at = Object.fromEntries([
+      ...trail.map((key, index) => [key, [layout.left + index * layout.gap, layout.rise[index % 2]]]),
+      ...apart.map((key, index) => [key, [layout.apart.left + index * layout.apart.gap, layout.apart.rise[index % 2]]]),
+    ]);
+    const below = 34 + layout.lines * 15;
+    const height = Math.max(...Object.values(at).map(([, y]) => y)) + below + 8;
     const wobble = wobbler(41);
-    const figure = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'ink map-figure', role: 'group', 'aria-label': 'Map of the playground' });
+    const figure = svg('svg', { viewBox: `0 0 ${layout.width} ${height}`, class: 'ink map-figure', role: 'group', 'aria-label': 'Map of this notebook' });
     trails = {};
     order.slice(1).forEach((key, index) => {
-      const trail = svg('path', { class: 'trail', d: line(at[order[index]], at[key], wobble, 5) });
-      trails[`${order[index]}>${key}`] = trail;
-      figure.append(trail);
+      // The ring crosses from the trail to the group set apart, but no trail is drawn between them: they are not one walk.
+      const crossing = Boolean(places[key].from) !== Boolean(places[order[index]].from);
+      const leg = svg('path', { class: `trail${crossing ? ' crossing' : ''}`, d: line(at[order[index]], at[key], wobble, 5) });
+      trails[`${order[index]}>${key}`] = leg;
+      figure.append(leg);
     });
+    if (apart.length) {
+      // What the group set apart is, and where it comes from.
+      const [x, y] = layout.apart.title;
+      const from = places[apart[0]].from;
+      if (layout.lines === 1) {
+        const [firstX, firstY] = at[apart[0]];
+        figure.append(
+          label(x, y, from, 'title'),
+          label(x, y + 20, 'three networks to trace', 'note small'),
+          svg('path', { class: 'trail-note', d: arrowVia([x + 84, y - 4], [(x + 84 + firstX - 30) / 2, y - 10], [firstX - 30, firstY - 1], 7) }),
+        );
+      } else figure.append(label(x, y, `from ${from}`, 'title'));
+    }
     for (const key of order) {
       const here = key === current;
       const place = places[key];
+      const page = Boolean(place.from);
       // On a phone a name breaks at its last space, unless that would leave an "a" on a line of its own.
       const cut = place.lesson.lastIndexOf(' ');
       const names = layout.lines === 2 && cut > 0 ? [place.lesson.slice(0, cut), place.lesson.slice(cut + 1)] : [place.lesson];
       const mark = svg(
         'g',
         { class: `place${here ? ' current' : ''}${done.has(key) ? ' done' : ''}`, transform: `translate(${at[key].join(' ')})`, 'data-key': `place-${key}` },
-        svg('circle', { class: 'pad', r: 14.5 }),
+        page ? svg('rect', { class: 'pad', x: -14, y: -14, width: 28, height: 28 }) : svg('circle', { class: 'pad', r: 14.5 }),
         svg('circle', { class: 'hit', r: 24 }),
-        !here && svg('circle', { class: 'halo', r: 19 }),
-        stroke(loop(0, 0, 14, wobble), done.has(key) || here ? 'on seen' : 'on'),
+        !here && svg('circle', { class: 'halo', r: page ? 21 : 19 }),
+        // A network from elsewhere is a page with a folded corner; a place on the trail is a loop.
+        stroke(page ? `${box(-13, -13, 26, 26, wobble, 0.7)} M7 -13L13 -7` : loop(0, 0, 14, wobble), done.has(key) || here ? 'on seen' : 'on'),
         svg('path', { class: 'glyph', d: glyphs[key] }),
         names.map((text, index) => label(0, 34 + index * 15, text, here ? '' : 'off')),
         // A finished place keeps a pencil tick.
@@ -59,10 +90,21 @@ export function mountMap(holder, { onTravel }) {
       press(mark, here ? `${title}. You are here.` : `Walk to ${title}`, () => onTravel(key));
       if (here) mark.setAttribute('aria-current', 'location');
       figure.append(mark);
+      // A place that goes on in a notebook of its own says so beside it, where there is room.
+      if (place.leadsTo && layout.lines === 1) {
+        const [x, y] = at[key];
+        figure.append(
+          svg(
+            'a',
+            { href: place.leadsTo.href, class: 'leads-to', 'data-key': `leads-${key}`, 'aria-label': `Open ${place.leadsTo.short}` },
+            svg('path', { class: 'trail-note', d: arrowVia([x + 24, y], [x + 40, y - 5], [x + 56, y - 1], 6) }),
+            svg('text', { x: x + 64, y: y + 5, class: 'note small', text: 'its own notebook' }),
+          ),
+        );
+      }
     }
     const [x, y] = at[current];
-    marker = svg('g', { class: 'marker', transform: `translate(${x} ${y})` }, stroke(loop(0, 0, 19, wobble), 'here'));
-    const below = 34 + layout.lines * 15;
+    marker = svg('g', { class: 'marker', transform: `translate(${x} ${y})` }, stroke(loop(0, 0, places[current].from ? 21 : 19, wobble), 'here'));
     figure.append(marker, svg('g', { class: 'you', transform: `translate(${x} ${y})` }, label(0, below, 'you are here', 'note')));
     holder.replaceChildren(figure);
     if (focused) holder.querySelector(`[data-key="${focused}"]`)?.focus({ preventScroll: true });

@@ -466,3 +466,34 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 
 /* Grids here are single columns that may shrink: long gate names wrap instead of widening the page. */
 .fold-inner, .under, .memory { grid-template-columns: minmax(0, 1fr); }
+
+/* The machines after Neurons by Hand. A ball is painted the color it is: the only thing on the page that is not ink. */
+.ink .ball { stroke: none; }
+.map .trail-note { stroke: var(--pencil); opacity: .6; }
+/* The ring crosses to the group set apart, but they are not one walk, so no trail is drawn between them. */
+.map .trail.crossing { opacity: 0; }
+.map text.title { fill: var(--secondary-ink); font-size: 21px; }
+.map .leads-to { cursor: pointer; }
+.map .leads-to text { fill: var(--pencil); text-decoration: underline; text-decoration-color: var(--faint); }
+.map .leads-to:hover text, .map .leads-to:focus-visible text { fill: var(--ink); }
+.map .leads-to:hover .trail-note { stroke: var(--ink); opacity: 1; }
+.map.walking .leads-to { pointer-events: none; }
+/* The film the Sokoban notebook comes from. It is fetched only when it is played. */
+.film { max-width: 520px; margin: 10px 0 0; }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 960 / 684; border: 1px solid var(--faint); background: var(--paper); }
+.film figcaption { margin-top: 8px; }
+.circle .gate-mark.small text { font-size: 12.5px; }
+.circle .gate-mark.wide text { font-size: 12px; }
+.circle .gate-mark.small.wide text { font-size: 10.5px; }
+.circle .holds.far { font-size: 12.5px; }
+/* A square's number is backed with paper, so the path the player walked passes behind it. */
+.circle text.numeral.field { font-size: 9.5px; paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; stroke-linejoin: round; }
+.circle text.numeral.field.goal { fill: var(--ink); }
+.circle text.numeral.field.now { fill: var(--ink); font-weight: 700; font-size: 10px; }
+.runs .pip-run { fill: currentColor; stroke-width: .8; }
+.runs .pip-run.on { fill: var(--ink); }
+.runs .pip-run.plan { fill: var(--pencil); }
+/* On a phone a gate that adds up four terms or more writes them two abreast, so the page stays one screen tall. */
+@media (max-width: 720px) {
+  .terms:has(li:nth-child(4)) { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+}

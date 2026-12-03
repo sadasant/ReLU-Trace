@@ -12,7 +12,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // What the reader is looking at. Entering a tutorial frame sets it; after that every press changes it,
 // in the tutorial and outside it alike. The tutorial only decides which marks may be pressed.
-const start = { guided: true, goal: false, frame: 0, tick: 0, gate: undefined, clamp: undefined, input: 5 };
+const start = { guided: true, goal: false, frame: 0, tick: 0, gate: undefined, clamp: undefined, input: 5, ball: 0 };
 const state = { key: order[0], busy: false, ...start };
 let custom;
 let before;
@@ -50,7 +50,9 @@ function currentPlace() {
 }
 const guidedNow = () => state.guided && currentPlace().frames.length > 0;
 const frameNow = () => (guidedNow() ? currentPlace().frames[state.frame] : undefined);
-const onward = () => places[order[order.indexOf(state.key) + 1]];
+// Where the reader goes from here: the next place on the trail, or another notebook where this place leads to one.
+const onward = () => currentPlace().leadsTo ?? places[order[order.indexOf(state.key) + 1]];
+const walkOn = () => (currentPlace().leadsTo ? location.assign(currentPlace().leadsTo.href) : travel(order[order.indexOf(state.key) + 1]));
 const viewNow = () => compute(currentPlace(), state, { compare: frameNow()?.compare ?? !guidedNow() });
 
 /** Whether a mark may be pressed: in the tutorial only what the sentence asks for, outside it everything but a guess. */
@@ -72,6 +74,7 @@ function enter(index, forward = false) {
   if (frame.tick !== undefined) state.tick = frame.tick;
   // A sentence about one side of zero puts the dot there when the reader skipped the drag that would have.
   if (frame.input !== undefined) state.input = typeof frame.input === 'function' ? frame.input(state.input) : frame.input;
+  state.ball = frame.ball ?? 0;
   state.gate = frame.gate;
   state.clamp = frame.hold && { tick: frame.tick, ...frame.hold };
   if (!frame.play || !forward) return;
@@ -127,8 +130,10 @@ function render({ arriving = false, note } = {}) {
     if (last && !place.goal) map.finish(state.key);
   } else if (aiming) {
     chapter.textContent = count.textContent = prompt.textContent = '';
-    nextWord.replaceChildren('walk on', el('span', { class: 'long', text: ` to ${onward().short}` }));
+    if (onward()) nextWord.replaceChildren('walk on', el('span', { class: 'long', text: ` to ${onward().short}` }));
   }
+  // The last place on the trail has nowhere to walk on to.
+  next.hidden = !frame && !onward();
   $('stage').hidden = !place.machine;
   if (!place.machine) {
     write($('margin'), note ?? 'Nothing is loaded yet.');
@@ -140,8 +145,8 @@ function render({ arriving = false, note } = {}) {
   if (met && !table.hasAttribute('data-met')) note = place.goal.done;
   table.toggleAttribute('data-met', Boolean(met));
   if (met) map.finish(state.key);
-  const ctx = { tutorial: Boolean(frame), can, asked: key => Boolean(frame) && can(key), picked: state.gate, arriving, quick: beats.length > 0, setTick, setGate, setClamp, setInput, pressCell };
-  if (aiming) ctx.walk = () => go(1);
+  const ctx = { tutorial: Boolean(frame), can, asked: key => Boolean(frame) && can(key), picked: state.gate, arriving, quick: beats.length > 0, ball: state.ball, setTick, setGate, setClamp, setInput, setBall, pressCell };
+  if (aiming && onward()) ctx.walk = () => go(1);
   for (const name of ['focus', 'show', 'banks', 'registers', 'both']) ctx[name] = frame?.[name];
   stages[place.kind === 'gate' ? 'dial' : 'circle'].update(place, view, ctx);
   write($('margin'), note ?? describe(place, view, arriving ? undefined : before));
@@ -156,17 +161,17 @@ function render({ arriving = false, note } = {}) {
 function go(by) {
   const place = currentPlace();
   const target = state.frame + by;
-  if (!guidedNow()) return travel(order[order.indexOf(state.key) + 1]);
+  if (!guidedNow()) return walkOn();
   if (target < 0) return;
   if (target < place.frames.length) {
     enter(target, by > 0);
     return render();
   }
-  if (!place.goal) return travel(order[order.indexOf(state.key) + 1]);
+  if (!place.goal) return walkOn();
   // The tutorial ends by handing over: it closes itself and sets the reader a task.
   const handoff = document.activeElement === next;
   stopBeats();
-  Object.assign(state, { ...start, guided: false, goal: true, frame: state.frame, input: state.input });
+  Object.assign(state, { ...start, guided: false, goal: true, frame: state.frame, input: state.input, ball: state.ball });
   before = undefined;
   render({ note: 'The tutorial is closed. Everything with a dotted ring can be pressed.' });
   if (handoff) table.querySelector('.stepper.step[tabindex]')?.focus();
@@ -193,6 +198,7 @@ function setClamp(clamp) {
   act({ clamp, gate: signal });
 }
 const setInput = input => act({ input });
+const setBall = ball => act({ ball });
 /** A guess at where the machine goes next. A wrong one is answered, and the reader may try again. */
 function pressCell(cell) {
   const ask = frameNow()?.ask;

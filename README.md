@@ -71,7 +71,7 @@ The playground and the code use different words for one thing. To **hold** a gat
 
 ## Guides
 
-- [Explore](docs/explore.md): the pointer chase in the playground with the tutorial closed, one press at a time.
+- [Explore](docs/explore.md): the pointer chase in the playground with the tutorial closed, one press at a time, then three networks from [Neurons by Hand](https://sadasant.github.io/neurons-by-hand/) and a notebook of Sokoban rooms.
 - [Integrate](docs/integrate.md): build a machine or map an existing graph, read a whole run as data, and run a Node assertion over the same machine.
 - [Draw your own](docs/draw.md): a circle of ticks and gates from `inspect`, in about 45 lines.
 - [Copy the panel](docs/panel.md): a ready-made inspector in one file.

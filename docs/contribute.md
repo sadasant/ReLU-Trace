@@ -12,7 +12,7 @@ npm run build:playground
 python3 -m http.server 8080 --bind 127.0.0.1 --directory site
 ```
 
-Open `http://127.0.0.1:8080/`. For static hosting, publish the generated `site/` directory as a unit. No backend, transpiler in the browser, or telemetry is required.
+Open `http://127.0.0.1:8080/`, and `http://127.0.0.1:8080/sokoban.html` for the Sokoban notebook. The two pages share one notebook: it is written once, in `playground/index.html`, and the build cuts it out for `sokoban.html`, which is why that page only works once built. Each page names its trail of places with `data-trail` on its root element. For static hosting, publish the generated `site/` directory as a unit. No backend, transpiler in the browser, or telemetry is required.
 
 To update the public site, wait for `Check` on `main` to pass, then run **Publish playground** from `main` in **Actions**. The workflow uploads only `site/`. The built browser JavaScript and example data are public; repository access is unchanged.
 

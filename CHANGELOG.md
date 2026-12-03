@@ -6,7 +6,17 @@ All notable changes to `relu-trace` are documented in this file.
 
 The package is unchanged.
 
+### Added
+- Three networks from [Neurons by Hand](https://sadasant.github.io/neurons-by-hand/) in the playground, set apart on the map under that name and drawn as pages, not loops: **colors**, **paths** and **Sokoban**. Each is a machine in [`examples/by-hand.mjs`](examples/by-hand.mjs), is drawn in the same circle, and has a tutorial and a task the page checks.
+  - colors is the color lab's three neurons. Holding the lit gate removes the answer on one ball and changes it on another.
+  - paths is the path lab's map, relaxed one road per tick. A refused offer is made again on the next pass.
+  - Sokoban is one crate and the decoder's field of distances: walk to 0, the spot behind the crate, then push.
+- A second notebook, `sokoban.html`, that the Sokoban place leads to. Its rooms are a crate that has to turn, two crates and three. A room is planned before play in ordinary code and stored as boards, one per push; the gates walk each board's distances, push, and turn to the next board. It opens with the film from [Neural Programming](https://sadas.at/writing/neural-programming), which is fetched from sadas.at only when it is played; its poster is fetched with the page.
+- Tests for the new machines, which replay every stored push as a legal Sokoban move, and browser tests for the new places and for the walk from one notebook to the other.
+
 ### Changed
+- A tick that ran eight gates or more draws its diamonds smaller, and two long runs are drawn above one another as pips.
+- On a phone, a gate that adds up four terms or more writes them two abreast.
 - The playground plays a tick in the order it ran: the window slides to the tick, the gates are sketched one after another, the machine's ring travels along the hop, and the written cells are inked over what they held.
 - Holding a gate shows what it cost: the computed value spills out of the diamond, its dot drops to the floor of the plot, and the ticks the run lost fall off the band. Releasing it brings them back.
 - The dot of the single ReLU slides along the bend, and the sketches beside the introduction and under "Three things to look at" draw themselves.
