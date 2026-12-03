@@ -437,9 +437,11 @@ async function fitsOneScreen(page, path, places, [width, height]) {
     expect((await page.locator('#table').boundingBox()).height, `${where}, at ${width}×${height}`).toBeLessThanOrEqual(height);
     expect(await sideways(page), `${where}, at ${width}×${height}`).toBeLessThanOrEqual(0);
     if (short || (turn && height < 740)) return;
-    const top = await page.evaluate(() => Math.round(document.querySelector('#stage .circle-figure, #stage .dial-figure').getBoundingClientRect().top - document.getElementById('table').getBoundingClientRect().top));
+    const top = await page.evaluate(() => document.querySelector('#stage .circle-figure, #stage .dial-figure').getBoundingClientRect().top - document.getElementById('table').getBoundingClientRect().top);
     drawnAt ??= top;
-    expect(top, `where the drawing starts: ${where}, at ${width}×${height}`).toBe(drawnAt);
+    // Compared as measured, not rounded: Firefox puts the drawing 169.50006px down on one place and 169.49998px on the next,
+    // which is the same place and rounds to two different numbers.
+    expect(Math.abs(top - drawnAt), `how far the drawing moved: ${where}, at ${width}×${height}, from ${drawnAt} to ${top}`).toBeLessThan(0.5);
   };
   for (const [index, place] of places.entries()) {
     if (index || path === '/') {
