@@ -30,6 +30,33 @@ On a phone the gate and the memory share the space under the drawing. Two tabs, 
 - **a loop** and **a bad read**: a budget stop still has a next instruction, and a failed read commits nothing.
 - **your own** takes a machine as JSON, `{ machine, initial, limit }`, in the [machine format](machine-v1.md), and draws it on the same page. Errors name the field they are about.
 
+## Three networks from Neurons by Hand
+
+Under the trail, set apart, are three pages with a folded corner. They are not more lessons about the debugger. They are networks from [Neurons by Hand](https://sadasant.github.io/neurons-by-hand/), rebuilt small as machines in [`examples/by-hand.mjs`](../examples/by-hand.mjs), to use the debugger on. Each has a tutorial and ends with a task.
+
+- **colors** is the color lab's three neurons, with its weights doubled so that every sum is a whole number. A ball goes in as red, green and blue, and the answer is the one largest score. Hold `reddish` on the first ball and no answer is left. On the mix, `190 200 30`, hold `greenish` and the answer changes to red. A lit gate was the whole reason once and not the second time.
+- **paths** is the path lab's map of six stops. Each tick offers one stop a shorter way through a neighbour, with the `saved` and `improves` gates of **a wrong write**. Hold `improves` on tick 6 and the offer is thrown away, but the run grows from 38 ticks to 57 and ends with the same distances: the next pass makes the offer again.
+- **Sokoban** is one crate. Each square of the room holds its distance to 0, the spot behind the crate. The machine steps to a neighbour that is one closer, asking north, east, south and west in that order, and pushes when none is. Hold `south` on tick 1 and it goes round another way and still brings the crate home.
+
+These are small machines after those labs, not ports of them. The path lab's own round is a circuit of 223 neurons, and the film's Sokoban network stores its plan itself.
+
+## The Sokoban notebook
+
+The Sokoban place leads to [a notebook of its own](https://sadasant.github.io/ReLU-Trace/sokoban.html), with its own map of seven rooms. Each adds one thing: a crate that has to turn, two crates, three, a room where the order matters, a room that makes its own field, and then eight crates, twice.
+
+The plan is not found by gates. It is worked out before play, in ordinary code, and stored as **boards**: one for each push, each with the field of distances to the spot behind that push. The gates only decode it. `walk` is the instruction from the playground. `push` reads its board for which crate and which way, moves the crate, and turns to the next board.
+
+- The room shows the board the machine is on, and says which: `board 2 of 4`.
+- `at` is the player's address: a square on one of the boards, so square 24 of board 2 is `42 + 24 = 66`.
+- `more` is the bit that says a board is left. Hold it on a push and the run halts there: a stored plan can be cut short, and nothing in the machine can tell.
+- The crate in ink is the one this board pushes, and the arrow is its push. Crates in pencil are not this board's: a box waits its turn, and a tick is home. The band is cut where each board ends.
+
+**Order matters** has two crates on a wall, where a crate only slides along the wall. One push puts the upper crate on the near ring, and the plan pushes it on to the corner: left there, it would stand between the lower crate and the corner. No gate chose that order. Hold `more` on tick 6 and the run halts with a crate on a ring and the other stranded.
+
+**The field by gates** is the one room that stores no field. Squares side by side are roads of length 1, and the machine relaxes the distances with the `saved` and `improves` gates of the path network, one road per tick, until a pass improves nothing. Hold `go` at the end of the first pass, tick 17, and it walks on an unfinished field and fails. Hold it at the end of the second, tick 34, and the run is 17 ticks shorter: the third pass was only there to find out that nothing was left to improve.
+
+**Eight crates** and **eight, scattered** add nothing but length: 8 boards and 40 ticks, then 26 boards and 134. With that many crates the room keeps only the player's number and those of the squares closer, which are all a walk can choose from.
+
 ## The same thing in code
 
 The playground calls one function for everything on the page. To **hold** a gate here is to **clamp** a signal there:

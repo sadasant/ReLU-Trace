@@ -3,6 +3,7 @@
 // Beside it, the words and numbers of the moment: the picked gate, the two runs, and the memory.
 import { hinge, terms } from './hinge.mjs';
 import { arrowVia, box, el, label, loop, polar, press, pt, stroke, svg, wobbler } from './ink.mjs';
+import { inners } from './labs.mjs';
 import { changesOf, endings, equationOf, instructionName } from './model.mjs';
 import { beatsOf, curve, glide, spin, sweep } from './motion.mjs';
 
@@ -35,9 +36,10 @@ function pressable(mark, ctx, key, name, radius, handler) {
 }
 
 /** The outer band is time: one numeral per tick, a window on the tick being looked at, and how the run ends. */
-function band(zone, view, ctx, wobble, local) {
+function band(zone, view, ctx, wobble, local, place) {
   const total = view.ticks.length;
-  const stepOf = count => Math.min(45, 360 / (count + 2.4));
+  // A run of more than about sixty ticks keeps 13° between its last tick and tick 0, which is what the mark of how it ends needs.
+  const stepOf = count => Math.min(45, 360 / (count + 2.4), 347 / count);
   const step = stepOf(total);
   // Where the last drawing stood: its tick, when the band is spaced as it was, and how many ticks its run had.
   const from = local.from;
@@ -73,13 +75,31 @@ function band(zone, view, ctx, wobble, local) {
     const back = local.released && index > before;
     const mark = seat(...polar(C, C, BAND, angle(index)), `tick-mark${now ? ' now' : index < view.tick ? ' past' : ''}${back ? ' returned' : ''}`, key);
     if (back) mark.style.setProperty('--order', Math.min(index - before - 1, 12));
+    // A tick the tutorial asks for is written out and given room to be pressed, however close together the ticks are.
+    const asked = ctx.asked(key);
+    // A numbered tick that would be written over the tick being looked at gives up its numeral: a digit is 7.2 wide, a degree 2.8.
+    const clear = Math.abs(index - view.tick) * step * 2.8 >= 7.2 * String(Math.max(index, view.tick)).length + 2;
     mark.append(
-      now || index % every === 0
+      now || asked || (index % every === 0 && clear)
         ? svg('text', { y: 5, 'text-anchor': 'middle', class: 'numeral', text: index })
         : svg('circle', { class: 'pip', r: 1.2 }),
     );
-    if (ctx.can(key)) pressable(mark, ctx, key, `Tick ${index}`, radius, () => ctx.setTick(index));
+    if (ctx.can(key)) pressable(mark, ctx, key, `Tick ${index}`, asked ? Math.max(radius, 12) : radius, () => ctx.setTick(index));
     zone.append(mark);
+  }
+  // A run in parts, such as a board per push, has its band cut between the parts, and the part being played is inked
+  // along the band's inner edge. A tick shows the state after it. So a tick that `opens` a part, as a push shows the board
+  // it turned to, has the cut before it; a tick that closes one, as the end of a pass, has the cut after it.
+  if (place.parts) {
+    const { by, opens } = place.parts;
+    const turns = view.ticks.filter(tick => tick.instruction === by && tick.tick < total).map(tick => tick.tick);
+    const edge = tick => (tick === 0 ? angle(0) : tick === total ? angle(total) : angle(tick) + (opens ? -step / 2 : step / 2));
+    for (const turn of turns) {
+      zone.append(svg('path', { class: 'part-cut', d: `M${pt(...polar(C, C, 150.5, edge(turn)))} L${pt(...polar(C, C, 169.5, edge(turn)))}` }));
+    }
+    const from = turns.findLast(turn => (opens ? turn <= view.tick : turn < view.tick)) ?? 0;
+    const to = turns.find(turn => (opens ? turn > view.tick : turn >= view.tick)) ?? total;
+    if (view.tick < total) zone.append(svg('path', { class: 'part-now', d: arc(149, edge(from), edge(to)) }));
   }
   // The window: two short strokes across the band, either side of the tick being looked at.
   // It slides round the band from the tick it was on. On a first drawing it has nowhere to slide from, so it is drawn in.
@@ -93,7 +113,8 @@ function band(zone, view, ctx, wobble, local) {
   zone.append(frame);
   if (slides) local.later.push(() => spin(frame, (was - view.tick) * step));
   // How the run ends, just past its last tick: a square for a halt, a wall for the budget, a cross for a failed tick.
-  const end = angle(total) + Math.max(10, Math.min(step * 0.55, 15));
+  // It never goes past the middle of what is left of the band before tick 0 comes round again.
+  const end = angle(total) + Math.min(Math.max(10, Math.min(step * 0.55, 15)), (360 - total * step) / 2);
   const [x, y] = polar(C, C, BAND, end);
   const reached = view.tick === total ? ' reached' : '';
   if (view.status === 'halt') zone.append(stroke(box(x - 4.5, y - 4.5, 9, 9, wobble, 0.5), `end halt${reached}`));
@@ -141,33 +162,36 @@ function ring(zone, view, ctx, wobble, local) {
     const head = turn => pt(...polar(x2, y2, 6, to - 90 + turn));
     zone.append(svg('path', { class: 'wire', d: `${arc(143, angle(from) + 9, to)} M${head(-28)} L${pt(x2, y2)} L${head(28)}` }));
   }
-  const room = Math.floor((((span - 26) * Math.PI) / 180) * RING / 5.5);
+  // A tick with many gates draws them smaller, so that each still has room for its name.
+  const size = gates.length <= 7 ? 17 : gates.length === 8 ? 15 : 13.5;
+  const foot = (26 * size) / 17;
+  const room = Math.floor((((span - foot) * Math.PI) / 180) * RING / 5.5);
   gates.forEach((gate, index) => {
     const held = isHeld(view, gate.id);
     const on = gate.output > 0;
     const key = `gate-${gate.id}`;
-    const mark = seat(...polar(C, C, RING, angle(index)), `gate-mark${index === picked ? ' picked' : ''}`, key);
+    const mark = seat(...polar(C, C, RING, angle(index)), `gate-mark${index === picked ? ' picked' : ''}${size < 17 ? ' small' : ''}${String(gate.output).length > 2 ? ' wide' : ''}`, key);
     mark.style.setProperty('--order', index);
     // Held just now: what the gate computed spills out of the diamond before the 0 it was given is written in.
     const spills = held && local.heldNow && gate.activation !== gate.output;
-    mark.append(stroke(diamond(17, wobble), on ? 'on seen' : 'plan', index), label(0, 5.5, gate.output, `${on ? '' : 'off'}${spills ? ' given' : ''}`.trim(), index));
+    mark.append(stroke(diamond(size, wobble), on ? 'on seen' : 'plan', index), label(0, size < 17 ? 4.5 : 5.5, gate.output, `${on ? '' : 'off'}${spills ? ' given' : ''}`.trim(), index));
     if (spills) mark.append(svg('text', { x: 0, y: 5.5, 'text-anchor': 'middle', class: 'spilled', 'aria-hidden': 'true', text: gate.activation }));
-    if (index === picked) mark.append(stroke(diamond(22.5, wobble), 'here', index));
+    if (index === picked) mark.append(stroke(diamond(size + 5.5, wobble), 'here', index));
     // A held gate is boxed in: the square is the seal.
-    if (held) mark.append(stroke(box(-23, -23, 46, 46, wobble), local.heldNow || !local.from ? 'on fresh' : 'on'));
+    if (held) mark.append(stroke(box(-size - 6, -size - 6, 2 * size + 12, 2 * size + 12, wobble), local.heldNow || !local.from ? 'on fresh' : 'on'));
     const name = `${gate.id}, output ${gate.output}${held ? ', held at 0' : ''}`;
     // Pressing a gate picks it. Pressing the picked gate holds it at zero, and pressing it again releases it.
     const again = ctx.tutorial ? ctx.picked === gate.id : index === picked;
     if (again && ctx.can('hold')) {
-      pressable(mark, ctx, 'hold', name, 24, () => ctx.setClamp(held ? undefined : { tick: view.tick, instruction: view.selected.instruction, signal: gate.id }));
+      pressable(mark, ctx, 'hold', name, size + 7, () => ctx.setClamp(held ? undefined : { tick: view.tick, instruction: view.selected.instruction, signal: gate.id }));
       mark.setAttribute('aria-pressed', String(held));
-    } else if (!again && ctx.can(key)) pressable(mark, ctx, key, name, 24, () => ctx.setGate(gate.id));
+    } else if (!again && ctx.can(key)) pressable(mark, ctx, key, name, size + 7, () => ctx.setGate(gate.id));
     else mark.setAttribute('aria-label', name);
     zone.append(mark);
     if (room < 4) return;
     // The name runs along the ring after its diamond. Under the circle it is written the other way, so it never reads upside down.
     const text = gate.id.length > room ? `${gate.id.slice(0, room - 1)}…` : gate.id;
-    const [from, to] = [angle(index) + 13, angle(index) + span - 13];
+    const [from, to] = [angle(index) + foot / 2, angle(index) + span - foot / 2];
     const under = Math.sin((((from + to) / 2) * Math.PI) / 180) > 0.15;
     const id = `gate-name-${index}`;
     zone.append(
@@ -329,14 +353,21 @@ function bankInner(zone, view, wobble) {
 
 /** The original run above the held one: a mark per tick, and how each ends. */
 function runs(view) {
+  const most = Math.max(view.original.ticks.length, view.ticks.length);
+  // A long run is drawn as pips close together, so that two runs of fifty ticks still fit one line.
+  const gap = Math.min(26, 208 / most);
   const row = (name, ticks, status, y, css) => {
     const parts = [svg('text', { x: 0, y: y + 5, class: 'note', text: name })];
     ticks.forEach((tick, index) => {
-      const x = 78 + index * 26;
+      const x = 78 + index * gap;
+      if (gap < 20) {
+        parts.push(svg('circle', { class: `${css} pip-run`, cx: x, cy: y, r: Math.min(2.2, gap * 0.32) }));
+        return;
+      }
       if (index) parts.push(svg('path', { class: css, d: `M${x - 18} ${y} L${x - 8} ${y}` }));
       parts.push(svg('circle', { class: css, cx: x, cy: y, r: 7 }), svg('text', { x, y: y + 3.5, 'text-anchor': 'middle', class: 'numeral', text: tick.tick }));
     });
-    const x = 78 + ticks.length * 26;
+    const x = 78 + ticks.length * gap + (gap < 20 ? 14 : 0);
     parts.push(
       svg('path', { class: css, d: `M${x - 18} ${y} L${x - 8} ${y}` }),
       status === 'halt'
@@ -348,11 +379,10 @@ function runs(view) {
     );
     return parts;
   };
-  const most = Math.max(view.original.ticks.length, view.ticks.length);
   const summary = `The original run has ${view.original.ticks.length} ticks and ${endings[view.original.status]}. The held run has ${view.ticks.length} and ${endings[view.status]}.`;
   return svg(
     'svg',
-    { viewBox: `0 0 ${Math.max(250, 170 + most * 26)} 52`, class: 'ink runs', role: 'img', 'aria-label': summary },
+    { viewBox: `0 0 ${Math.max(250, 170 + (gap < 20 ? 14 : 0) + most * gap)} 52`, class: 'ink runs', role: 'img', 'aria-label': summary },
     row('original', view.original.ticks, view.original.status, 12, 'plan'),
     row('held', view.ticks, view.status, 40, 'on'),
   );
@@ -500,9 +530,10 @@ function render(place, view, ctx, local) {
   middle.append(stroke(loop(C, C, 97, wobble), 'faint', 1));
   if (place.kind === 'pointer') pointerInner(middle, place, view, ctx, wobble, local);
   else if (place.kind === 'relax') relaxInner(middle, place, view, wobble, local);
+  else if (inners[place.kind]) inners[place.kind](middle, place, view, ctx, wobble, local);
   else bankInner(middle, view, wobble);
   ring(between, view, ctx, wobble, local);
-  band(outer, view, ctx, wobble, local);
+  band(outer, view, ctx, wobble, local, place);
   const figure = svg(
     'svg',
     {
@@ -539,7 +570,7 @@ function render(place, view, ctx, local) {
       ),
       el('div', { class: 'page page-gate' }, gatePage(view, ctx, true)),
       did(view),
-      el('div', { class: 'page page-memory' }, memory(view, {}, local.more)),
+      el('div', { class: 'page page-memory' }, memory(view, { banks: place.banks, registers: place.registers }, local.more)),
     );
   } else if (ctx.show === 'gate') under.append(...gatePage(view, ctx, false).filter(Boolean));
   else if (ctx.show === 'runs' && view.original) under.append(runs(view));

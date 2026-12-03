@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-trail="sokoban">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="A notebook of Sokoban rooms solved by a hand-built ReLU state machine: step it, see the sum behind each gate, and replay a run with one gate held at zero.">
+  <title>Sokoban — a ReLU Trace notebook</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23090a09'/%3E%3Cpath d='M5 22.6C9 22.2 12 23 15.4 22.4C19 18 22.6 14 26.6 9.4' stroke='%23e9e7df' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+  <link rel="preload" href="./fonts/NothingYouCouldDo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    { "imports": { "relu-trace": "./dist/index.js" } }
+  </script>
+  <script type="module" src="./main.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="shell">
+    <nav class="site-nav" aria-label="Main">
+      <a class="hand-link" href="./#playground"><svg class="pencil" viewBox="0 0 28 16" aria-hidden="true"><path d="M26 8.6 C18 8.1 10 8.5 3 8.1 M9 2.6 L2.6 8.1 L9.2 13.6"/></svg>ReLU Trace</a>
+      <a class="hand-link" href="https://github.com/sadasant/ReLU-Trace">GitHub<svg class="pencil" viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8 C10 8.5 18 7.8 25 8.3 M19 2.6 L25.5 8.3 L19.2 13.6"/></svg></a>
+    </nav>
+    <main id="content" tabindex="-1">
+      <header class="index-heading">
+        <div>
+          <h1 id="headline">Sokoban</h1>
+          <svg class="heading-underline" viewBox="0 0 410 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 16 C95 11 274 14 402 5"/></svg>
+          <p>A second notebook: the crate machine, taken further.</p>
+        </div>
+      </header>
+      <div class="intro">
+        <p>In <a class="pencil-link" href="./#playground">the playground</a>, one crate was pushed straight home by a machine that walks a field of distances to the spot behind it. This notebook keeps that machine and gives it harder rooms: a crate that has to turn, then two crates, three, and on to eight.</p>
+        <p>The plan is not found by gates. It is worked out before play and stored as boards, one for each push. The gates only decode it: walk to 0, push, turn to the next board.</p>
+        <figure class="film">
+          <video controls preload="none" playsinline poster="./one-crate-to-eight.webp" src="https://sadas.at/writing/media/neural-programming/1.1.1/one-crate-to-eight.mp4" aria-label="A hand-wired network solves rooms of one to eight crates"></video>
+          <figcaption class="quiet">From <a href="https://sadas.at/writing/neural-programming">Neural Programming</a>: one crate to eight. Its bars count the boards that network stored before the first move, from five to 194. The rooms below are smaller.</figcaption>
+        </figure>
+      </div>
+      <a class="continue-link" id="to-playground" href="#playground"><span>Go to the notebook</span><svg viewBox="0 0 20 35" aria-hidden="true"><path d="M10 1 Q8 15 11 30 M4 23 L11 31 L17 23"/></svg></a>
+
+      <section class="playground" id="playground" tabindex="-1" aria-labelledby="playground-title">
+        <h2 class="section-heading" id="playground-title">Rooms</h2>
+        <svg class="section-track" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9 L4 31 M4 21 Q90 17 238 21"/></svg>
+        <!-- notebook -->
+      </section>
+    </main>
+    <footer class="site-footer">
+      <p><span aria-hidden="true">𝙳☈</span> Daniel Rodríguez</p>
+      <div class="footer-links"><span>Local execution · No telemetry</span><a href="https://www.npmjs.com/package/relu-trace">npm</a><a href="https://github.com/sadasant/ReLU-Trace/blob/main/LICENSE">MIT</a></div>
+    </footer>
+  </div>
+</body>
+</html>

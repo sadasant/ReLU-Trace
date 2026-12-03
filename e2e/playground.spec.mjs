@@ -405,47 +405,302 @@ test('the arrow lands on the whole notebook page, on a phone as on a desktop', a
   }
 });
 
+/**
+ * Half a second after a walk arrives, the page lets go of the height it held and scrolls onto the screen. A press made as
+ * that scroll starts lands beside its mark, so wait until the page has let go and two looks in a row find it where it was.
+ */
+async function atRest(page) {
+  await expect.poll(() => page.evaluate(() => document.getElementById('table').style.minHeight)).toBe('');
+  let last;
+  const still = async () => {
+    const now = await page.evaluate(() => scrollY);
+    const same = now === last;
+    last = now;
+    return same;
+  };
+  await expect.poll(still).toBe(true);
+}
+
+/**
+ * Walks the places of one page at one size, through each tutorial and into its task, and says where the notebook page outgrew
+ * the screen. Where the screen has the room, it also says where the drawing moved: what is written above it always takes the
+ * same room, so it starts at one height on every sentence of every place. A short phone cannot spare that room. The reader's
+ * turn has more on the page, and keeps the drawing where it was only on a wide screen that is 740px tall or more.
+ */
+async function fitsOneScreen(page, path, places, [width, height]) {
+  await page.setViewportSize({ width, height });
+  await page.goto(path);
+  await page.evaluate(() => document.fonts.ready);
+  const short = width <= 720 && height <= 620;
+  let drawnAt;
+  const fits = async (where, turn = false) => {
+    expect((await page.locator('#table').boundingBox()).height, `${where}, at ${width}×${height}`).toBeLessThanOrEqual(height);
+    expect(await sideways(page), `${where}, at ${width}×${height}`).toBeLessThanOrEqual(0);
+    if (short || (turn && (width <= 720 || height < 740))) return;
+    const top = await page.evaluate(() => Math.round(document.querySelector('#stage .circle-figure, #stage .dial-figure').getBoundingClientRect().top - document.getElementById('table').getBoundingClientRect().top));
+    drawnAt ??= top;
+    expect(top, `where the drawing starts: ${where}, at ${width}×${height}`).toBe(drawnAt);
+  };
+  for (const [index, place] of places.entries()) {
+    if (index || path === '/') {
+      await walkTo(page, place);
+      await atRest(page);
+    }
+    const count = page.getByText(/^\d+ of \d+$/);
+    const frames = Number((await count.textContent()).split(' of ')[1]);
+    for (let frame = 1; frame <= frames; frame++) {
+      await expect(count).toHaveText(`${frame} of ${frames}`);
+      await fits(`${place}, sentence ${frame}`);
+      if (frame === frames) break;
+      // Do what the sentence asks when it asks for one mark; otherwise move on with next or skip.
+      if ((await drawn(page).count()) === 1) await drawn(page).click();
+      else await onward(page).click();
+    }
+    if ((await onward(page).textContent()) !== 'your turn') continue;
+    // The reader's turn: stepped, with a gate picked, and with it held.
+    await onward(page).click();
+    await fits(`${place}, your turn`, true);
+    await button(page, 'Forward one tick').click();
+    await fits(`${place}, your turn, stepped`, true);
+    const gate = page.locator('#stage').getByRole('button', { name: /, output \d+/ }).first();
+    await gate.click();
+    await fits(`${place}, your turn, a gate picked`, true);
+    await page.locator('#stage').getByRole('button', { name: /, output \d+/ }).first().click();
+    await fits(`${place}, your turn, a gate held`, true);
+  }
+}
+// The smallest phone, a phone with the browser's bars showing, a narrow tall phone, a current phone, a short laptop, and a desktop.
+const sizes = [
+  [320, 568],
+  [375, 548],
+  [360, 740],
+  [390, 664],
+  [1024, 600],
+  [1280, 720],
+];
+
 test('the page fits one screen at every step, and never scrolls sideways', async ({ page }) => {
   // Every walk and every tick is played, at five sizes.
   test.setTimeout(180_000);
-  // The smallest phone, a phone with the browser's bars showing, a current phone, a short laptop, and a desktop.
-  for (const [width, height] of [
-    [320, 568],
-    [375, 548],
-    [390, 664],
-    [1024, 600],
-    [1280, 720],
-  ]) {
-    await page.setViewportSize({ width, height });
-    await page.goto('/');
-    await page.evaluate(() => document.fonts.ready);
-    const fits = async where => {
-      expect((await page.locator('#table').boundingBox()).height, `${where}, at ${width}×${height}`).toBeLessThanOrEqual(height);
-      expect(await sideways(page), `${where}, at ${width}×${height}`).toBeLessThanOrEqual(0);
-    };
-    for (const place of ['One ReLU', 'Pointer chase', 'Shortest-path relaxation', 'Pointer cycle', 'Invalid pointer']) {
-      if (place !== 'One ReLU') await walkTo(page, place);
-      const count = page.getByText(/^\d+ of \d+$/);
-      const frames = Number((await count.textContent()).split(' of ')[1]);
-      for (let frame = 1; frame <= frames; frame++) {
-        await expect(count).toHaveText(`${frame} of ${frames}`);
-        await fits(`${place}, sentence ${frame}`);
-        if (frame === frames) break;
-        // Do what the sentence asks when it asks for one mark; otherwise move on with next or skip.
-        if ((await drawn(page).count()) === 1) await drawn(page).click();
-        else await onward(page).click();
-      }
-      if ((await onward(page).textContent()) !== 'your turn') continue;
-      // The reader's turn: stepped, with a gate picked, and with it held.
-      await onward(page).click();
-      await fits(`${place}, your turn`);
-      await button(page, 'Forward one tick').click();
-      await fits(`${place}, your turn, stepped`);
-      const gate = page.locator('#stage').getByRole('button', { name: /, output \d+/ }).first();
-      await gate.click();
-      await fits(`${place}, your turn, a gate picked`);
-      await page.locator('#stage').getByRole('button', { name: /, output \d+/ }).first().click();
-      await fits(`${place}, your turn, a gate held`);
-    }
-  }
+  // One ReLU is where the page opens; walking to it is walking nowhere.
+  for (const size of sizes) await fitsOneScreen(page, '/index.html', ['One ReLU', 'Pointer chase', 'Shortest-path relaxation', 'Pointer cycle', 'Invalid pointer'], size);
+});
+
+test('on a tall desktop the drawing stays where it is when the tutorial hands over to the reader', async ({ page }) => {
+  await fitsOneScreen(page, '/index.html', ['One ReLU', 'Pointer chase', 'Shortest-path relaxation'], [1280, 800]);
+  await fitsOneScreen(page, '/sokoban.html', ['A turn', 'The field by gates'], [1280, 800]);
+});
+
+test('the networks from Neurons by Hand fit one screen too', async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const size of sizes) await fitsOneScreen(page, '/', ['Three colors', 'The road home', 'Sokoban: one crate'], size);
+});
+
+test('the rooms of the Sokoban notebook fit one screen, up to eight crates', async ({ page }) => {
+  test.setTimeout(300_000);
+  const rooms = ['A turn', 'Two crates', 'Three crates', 'Order matters', 'The field by gates', 'Eight crates', 'Eight, scattered'];
+  for (const size of sizes) await fitsOneScreen(page, '/sokoban.html', rooms, size);
+});
+
+test('three colors: a hold removes the answer on one ball and changes it on another', async ({ page }) => {
+  await page.goto('/');
+  // The networks are set apart on the map, under a name that says where they come from.
+  await expect(page.locator('#map').getByText('Neurons by Hand')).toBeVisible();
+  await walkTo(page, 'Three colors');
+  await atRest(page);
+  await button(page, 'Forward one tick').click();
+  await expect(page.locator('#stage').getByText('says red')).toBeVisible();
+  await button(page, 'reddish, output 300').click();
+  await expect(page.getByText('reddish ReLU(0 + 440 − 80 − 60) = 300')).toBeVisible();
+  await button(page, 'next').click();
+  await expect(page.getByText('greenish ReLU(0 − 220 + 160 − 60) = 0')).toBeVisible();
+  await button(page, 'next').click();
+
+  await button(page, 'reddish, output 300').click();
+  await expect(margin(page)).toHaveText('reddish is held at 0. Register reddish: 300 → Unchanged. The run is now 1 tick, halted; it was 1.');
+  await expect(page.locator('#stage').getByText('silence')).toBeVisible();
+  // Released, the same gates are shown on a mix, where two of them are lit.
+  await button(page, 'reddish, output 0, held at 0').click();
+  await expect(page.locator('#stage').getByText('says green')).toBeVisible();
+  await expect(page.locator('#stage [aria-label="reddish, output 150"]')).toBeVisible();
+  await expect(page.locator('#stage [aria-label="greenish, output 180"]')).toBeVisible();
+
+  // The task is set on the mix: there, holding the winner hands the answer to the gate behind it.
+  await button(page, 'your turn').click();
+  await expect(page.getByText('Your turn. On this ball, make it say red.')).toBeVisible();
+  await button(page, 'Forward one tick').click();
+  await button(page, 'greenish, output 180').click();
+  await button(page, 'greenish, output 180').click();
+  await expect(page.locator('#stage').getByText('says red')).toBeVisible();
+  await expect(margin(page)).toHaveText('It says red. Holding greenish changed the answer; on the first ball, holding reddish removed it.');
+  await expect(page.getByRole('button', { name: 'Three colors: colors, finished. You are here.' })).toBeVisible();
+});
+
+test('the road home: a refused offer is made again, and the run ends where it would have', async ({ page }) => {
+  await page.goto('/');
+  await walkTo(page, 'The road home');
+  await atRest(page);
+  await button(page, 'Forward one tick').click();
+  await expect(margin(page)).toHaveText('Tick 1: road 18 → 17, changed 0 → 1, distance[1] ← 4, parent[1] ← 0.');
+  await button(page, 'Tick 6').click();
+  await button(page, 'saved, output 1').click();
+  await expect(page.getByText('saved ReLU(0 + 4 − 3) = 1')).toBeVisible();
+  await button(page, 'next').click();
+  await expect(cells(page, 'distance')).toHaveText(['0', '3', '1', '64', '64', '64']);
+  await expect(cells(page, 'parent')).toHaveText(['0', '2', '0', '0', '0', '0']);
+  await button(page, 'next').click();
+  await button(page, 'improves, output 1').click();
+  await expect(margin(page)).toHaveText('improves is held at 0. RAM write 1: distance[1] ← 3 → No write. The run is now 57 ticks, halted; it was 38.');
+  await button(page, 'improves, output 0, held at 0').click();
+  await expect(margin(page)).toHaveText('Released. Tick 38: road 0 → 18. The machine halted.');
+
+  // Outside the tutorial, the end of the run has the path lab's distances.
+  await button(page, 'tutorial').click();
+  await expect(cells(page, 'distance')).toHaveText(['0', '3', '1', '4', '5', '8']);
+  await expect(cells(page, 'parent')).toHaveText(['0', '2', '0', '1', '3', '4']);
+  // And so has the end of the held run, 19 ticks later.
+  await button(page, 'Tick 6').click();
+  await button(page, 'improves, output 1').click();
+  await button(page, 'improves, output 1').click();
+  await button(page, 'Tick 57').click();
+  await expect(margin(page)).toHaveText(/The machine halted\.$/);
+  await expect(cells(page, 'distance')).toHaveText(['0', '3', '1', '4', '5', '8']);
+});
+
+test('Sokoban: one crate is the introduction, and its task leads to a notebook of its own', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Open the Sokoban notebook' })).toHaveAttribute('href', './sokoban.html');
+  await walkTo(page, 'Sokoban: one crate');
+  await atRest(page);
+  await button(page, 'next').click();
+  await button(page, 'next').click();
+  // A guess between the squares beside the player. West is closer too, but it is asked after south.
+  await button(page, 'Square 4, 5 from the spot').click();
+  await expect(margin(page)).toHaveText('West is one closer too, but south is asked before west.');
+  await button(page, 'Square 12, 5 from the spot').click();
+  await expect(margin(page)).toHaveText('Tick 1: player 5 → 12.');
+  await button(page, 'goWest, output 0').click();
+  await expect(page.getByText('goWest ReLU(0 + 1 + 0 + 0 − 1) = 0')).toBeVisible();
+  await button(page, 'next').click();
+  await button(page, 'south, output 1').click();
+  await expect(margin(page)).toHaveText('south is held at 0. Register player: 12 → 4. The run is now 9 ticks, halted; it was 9.');
+  await button(page, 'next').click();
+  // The held run is played to its end: another way round, and the crate is still pushed home.
+  await expect(margin(page)).toHaveText('Tick 9: crate 17 → 10, player 24 → 17, pushes 1 → 0. The machine halted.', { timeout: 12_000 });
+  await expect(page.locator('#stage').getByText('on target')).toBeVisible();
+
+  await button(page, 'your turn').click();
+  await button(page, 'Forward one tick').click();
+  await button(page, 'moved, output 1').click();
+  await expect(margin(page)).toHaveText('The crate is home, and nobody pushed it. push never checks where the player stands: only walk made that true.');
+  await button(page, 'walk on to the Sokoban notebook').click();
+  await expect(page).toHaveURL(/\/sokoban\.html$/);
+  await expect(heading(page, 'A turn')).toBeVisible();
+});
+
+test('the Sokoban notebook: a push turns to the next stored board, and a hold cuts the plan short', async ({ page }) => {
+  await page.goto('/sokoban.html');
+  // The film is fetched only when it is played.
+  await expect(page.locator('video')).toHaveAttribute('preload', 'none');
+  // Its poster ships with the page: loading the notebook asks nothing of another site.
+  await expect(page.locator('video')).toHaveAttribute('poster', './one-crate-to-eight.webp');
+  await expect(heading(page, 'A turn')).toBeVisible();
+  await expect(page.locator('#stage').getByText('board 1 of 4')).toBeVisible();
+  await button(page, 'next').click();
+  await button(page, 'Forward one tick').click();
+  await button(page, 'next').click();
+  await expect(page.getByText('Tick 7: moved is 0.')).toBeVisible();
+  await button(page, 'Forward one tick').click();
+  // The player's register is an address on a board: square 24 of board 2 is 42 + 24.
+  await expect(margin(page)).toHaveText('Tick 8: at 31 → 66, board 0 → 1, crates[0] ← 17.');
+  await expect(page.locator('#stage').getByText('board 2 of 4')).toBeVisible();
+  await expect(cells(page, 'crates')).toHaveText(['17']);
+  await button(page, 'more, output 1').click();
+  await button(page, 'more, output 1').click();
+  await expect(margin(page)).toHaveText('more is held at 0. Next instruction: walk → Halt. The run is now 8 ticks, halted; it was 16.');
+  await button(page, 'more, output 0, held at 0').click();
+  await expect(margin(page)).toHaveText('Released. Tick 16: at 136 → 135, crates[0] ← 8. The machine halted.');
+  await expect(page.locator('#stage').getByText('1 / 1 on target')).toBeVisible();
+
+  await button(page, 'your turn').click();
+  await expect(page.getByText('Your turn. Stop the run one push short of home.')).toBeVisible();
+  await button(page, 'Tick 14').click();
+  await button(page, 'more, output 1').click();
+  await expect(margin(page)).toHaveText('One push short. The crate stands beside its ring, and nothing in the machine knows the plan was longer.');
+  await expect(cells(page, 'crates')).toHaveText(['9']);
+  await button(page, 'walk on to Two crates').click();
+  await expect(heading(page, 'Two crates')).toBeVisible();
+  await expect(page.locator('#stage').getByText('0 / 2 on target')).toBeVisible();
+});
+
+test('order matters: the plan passes the near ring by, and a hold that stops there strands the other crate', async ({ page }) => {
+  await page.goto('/sokoban.html');
+  await walkTo(page, 'Order matters');
+  await atRest(page);
+  // One push puts the upper crate on the near ring, square 7. The next takes it on to the corner.
+  await button(page, 'Tick 6').click();
+  await expect(margin(page)).toHaveText('Tick 6: at 21 → 56, board 0 → 1, crates[0] ← 7.');
+  await button(page, 'Tick 8').click();
+  await expect(cells(page, 'crates')).toHaveText(['0', '28']);
+  await button(page, 'next').click();
+  await button(page, 'next').click();
+  await expect(page.locator('#stage').getByText('2 / 2 on target')).toBeVisible();
+
+  await button(page, 'your turn').click();
+  await button(page, 'Tick 6').click();
+  await button(page, 'more, output 1').click();
+  await expect(margin(page)).toHaveText('It is on a ring, and it walls the lower crate off from the other. No gate can tell: the order lived in the plan.');
+  await expect(cells(page, 'crates')).toHaveText(['7', '28']);
+});
+
+test('the field by gates: the distances are relaxed pass by pass, and a walk sent out too soon fails', async ({ page }) => {
+  await page.goto('/sokoban.html');
+  await walkTo(page, 'The field by gates');
+  await atRest(page);
+  // Nothing is stored but the spot behind the crate: of the eight squares round the crate, seven are not reached yet.
+  await expect(page.locator('#stage').getByText('7 still ?')).toBeVisible();
+  await button(page, 'Tick 3').click();
+  await expect(margin(page)).toHaveText('Tick 3: road 14 → 13, changed 0 → 1, distance[6] ← 1.');
+  await button(page, 'improves, output 1').click();
+  await expect(page.getByText('improves ReLU(0 + 62 − 61) = 1')).toBeVisible();
+  await button(page, 'next').click();
+  // The end of the first pass. Two squares are still unknown, and the player stands on one of them.
+  await expect(page.locator('#stage').getByText('2 still ?')).toBeVisible();
+  await button(page, 'go, output 1').click();
+  await expect(margin(page)).toHaveText('go is held at 0. Next instruction: relax → walk. The run is now 18 ticks, failed; it was 56.');
+  await button(page, 'go, output 0, held at 0').click();
+  await expect(margin(page)).toHaveText('Released. Tick 56: crate 4 → 1, player 7 → 4, pushes 1 → 0. The machine halted.');
+  await expect(page.locator('#stage').getByText('on target')).toBeVisible();
+
+  // The reader's turn: the third pass improves nothing, so the run can do without it.
+  await button(page, 'your turn').click();
+  await button(page, 'Tick 34').click();
+  // After two passes every square knows its distance; the crate's own square keeps the 63 that a ? is stored as.
+  await expect(cells(page, 'distance')).toHaveText(['3', '4', '3', '2', '63', '2', '1', '0', '1']);
+  await button(page, 'go, output 1').click();
+  await expect(margin(page)).toHaveText('Pass 3 improved nothing: it was only there to find that out. Without it the run is 17 ticks shorter.');
+});
+
+test('eight crates: the room keeps only the numbers a walk can choose from, and the plan is still cut by one hold', async ({ page }) => {
+  await page.goto('/sokoban.html');
+  const numbers = page.locator('#stage .square text');
+  // With three crates every free square says how far it is. With eight, only the squares closer than the player do.
+  await walkTo(page, 'Three crates');
+  await atRest(page);
+  await expect(numbers).toHaveCount(36);
+  await walkTo(page, 'Eight crates');
+  await atRest(page);
+  await expect(numbers).toHaveText(['0', '1', '1', '2']);
+  await button(page, 'Forward one tick').click();
+  await expect(numbers).toHaveText(['0', '1']);
+  await button(page, 'Tick 4').click();
+  await expect(page.locator('#stage').getByText('board 2 of 8')).toBeVisible();
+  await expect(page.locator('#stage').getByText('1 / 8 on target')).toBeVisible();
+
+  await button(page, 'next').click();
+  await button(page, 'your turn').click();
+  await button(page, 'Tick 19').click();
+  await button(page, 'more, output 1').click();
+  await expect(margin(page)).toHaveText('Four are home. The other four boards were stored all the same, and nothing read them.');
+  await expect(page.locator('#stage').getByText('4 / 8 on target')).toBeVisible();
 });
