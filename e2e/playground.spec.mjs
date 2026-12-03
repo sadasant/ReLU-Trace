@@ -421,14 +421,25 @@ async function atRest(page) {
   await expect.poll(still).toBe(true);
 }
 
-/** Walks the places of one page at one size, through each tutorial and into its task, and says where the notebook page outgrew the screen. */
+/**
+ * Walks the places of one page at one size, through each tutorial and into its task, and says where the notebook page outgrew
+ * the screen. Where the screen has the room, it also says where the drawing moved: what is written above it always takes the
+ * same room, so it starts at one height on every sentence of every place. A short phone cannot spare that room. The reader's
+ * turn has more on the page, and keeps the drawing where it was only on a wide screen that is 740px tall or more.
+ */
 async function fitsOneScreen(page, path, places, [width, height]) {
   await page.setViewportSize({ width, height });
   await page.goto(path);
   await page.evaluate(() => document.fonts.ready);
-  const fits = async where => {
+  const short = width <= 720 && height <= 620;
+  let drawnAt;
+  const fits = async (where, turn = false) => {
     expect((await page.locator('#table').boundingBox()).height, `${where}, at ${width}×${height}`).toBeLessThanOrEqual(height);
     expect(await sideways(page), `${where}, at ${width}×${height}`).toBeLessThanOrEqual(0);
+    if (short || (turn && (width <= 720 || height < 740))) return;
+    const top = await page.evaluate(() => Math.round(document.querySelector('#stage .circle-figure, #stage .dial-figure').getBoundingClientRect().top - document.getElementById('table').getBoundingClientRect().top));
+    drawnAt ??= top;
+    expect(top, `where the drawing starts: ${where}, at ${width}×${height}`).toBe(drawnAt);
   };
   for (const [index, place] of places.entries()) {
     if (index || path === '/') {
@@ -448,14 +459,14 @@ async function fitsOneScreen(page, path, places, [width, height]) {
     if ((await onward(page).textContent()) !== 'your turn') continue;
     // The reader's turn: stepped, with a gate picked, and with it held.
     await onward(page).click();
-    await fits(`${place}, your turn`);
+    await fits(`${place}, your turn`, true);
     await button(page, 'Forward one tick').click();
-    await fits(`${place}, your turn, stepped`);
+    await fits(`${place}, your turn, stepped`, true);
     const gate = page.locator('#stage').getByRole('button', { name: /, output \d+/ }).first();
     await gate.click();
-    await fits(`${place}, your turn, a gate picked`);
+    await fits(`${place}, your turn, a gate picked`, true);
     await page.locator('#stage').getByRole('button', { name: /, output \d+/ }).first().click();
-    await fits(`${place}, your turn, a gate held`);
+    await fits(`${place}, your turn, a gate held`, true);
   }
 }
 // The smallest phone, a phone with the browser's bars showing, a current phone, a short laptop, and a desktop.
@@ -474,12 +485,20 @@ test('the page fits one screen at every step, and never scrolls sideways', async
   for (const size of sizes) await fitsOneScreen(page, '/index.html', ['One ReLU', 'Pointer chase', 'Shortest-path relaxation', 'Pointer cycle', 'Invalid pointer'], size);
 });
 
-test('the networks from Neurons by Hand and the rooms of the Sokoban notebook fit one screen too', async ({ page }) => {
-  test.setTimeout(240_000);
-  for (const size of sizes) {
-    await fitsOneScreen(page, '/', ['Three colors', 'The road home', 'Sokoban: one crate'], size);
-    await fitsOneScreen(page, '/sokoban.html', ['A turn', 'Two crates', 'Three crates'], size);
-  }
+test('on a tall desktop the drawing stays where it is when the tutorial hands over to the reader', async ({ page }) => {
+  await fitsOneScreen(page, '/index.html', ['One ReLU', 'Pointer chase', 'Shortest-path relaxation'], [1280, 800]);
+  await fitsOneScreen(page, '/sokoban.html', ['A turn', 'The field by gates'], [1280, 800]);
+});
+
+test('the networks from Neurons by Hand fit one screen too', async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const size of sizes) await fitsOneScreen(page, '/', ['Three colors', 'The road home', 'Sokoban: one crate'], size);
+});
+
+test('the rooms of the Sokoban notebook fit one screen, up to eight crates', async ({ page }) => {
+  test.setTimeout(300_000);
+  const rooms = ['A turn', 'Two crates', 'Three crates', 'Order matters', 'The field by gates', 'Eight crates', 'Eight, scattered'];
+  for (const size of sizes) await fitsOneScreen(page, '/sokoban.html', rooms, size);
 });
 
 test('three colors: a hold removes the answer on one ball and changes it on another', async ({ page }) => {
@@ -598,4 +617,72 @@ test('the Sokoban notebook: a push turns to the next stored board, and a hold cu
   await button(page, 'walk on to Two crates').click();
   await expect(heading(page, 'Two crates')).toBeVisible();
   await expect(page.locator('#stage').getByText('0 / 2 on target')).toBeVisible();
+});
+
+test('order matters: the plan passes the near ring by, and a hold that stops there strands the other crate', async ({ page }) => {
+  await page.goto('/sokoban.html');
+  await walkTo(page, 'Order matters');
+  // One push puts the upper crate on the near ring, square 7. The next takes it on to the corner.
+  await button(page, 'Tick 6').click();
+  await expect(margin(page)).toHaveText('Tick 6: at 21 → 56, board 0 → 1, crates[0] ← 7.');
+  await button(page, 'Tick 8').click();
+  await expect(cells(page, 'crates')).toHaveText(['0', '28']);
+  await button(page, 'next').click();
+  await button(page, 'next').click();
+  await expect(page.locator('#stage').getByText('2 / 2 on target')).toBeVisible();
+
+  await button(page, 'your turn').click();
+  await button(page, 'Tick 6').click();
+  await button(page, 'more, output 1').click();
+  await expect(margin(page)).toHaveText('It is on a ring, and the lower crate can no longer reach the other. No gate can tell: the order lived in the plan.');
+  await expect(cells(page, 'crates')).toHaveText(['7', '28']);
+});
+
+test('the field by gates: the distances are relaxed pass by pass, and a walk sent out too soon fails', async ({ page }) => {
+  await page.goto('/sokoban.html');
+  await walkTo(page, 'The field by gates');
+  // Nothing is stored but the spot behind the crate: of the eight squares round the crate, seven are not reached yet.
+  await expect(page.locator('#stage').getByText('7 still ?')).toBeVisible();
+  await button(page, 'Tick 3').click();
+  await expect(margin(page)).toHaveText('Tick 3: road 14 → 13, changed 0 → 1, distance[6] ← 1.');
+  await button(page, 'improves, output 1').click();
+  await expect(page.getByText('improves ReLU(0 + 62 − 61) = 1')).toBeVisible();
+  await button(page, 'next').click();
+  // The end of the first pass. Two squares are still unknown, and the player stands on one of them.
+  await expect(page.locator('#stage').getByText('2 still ?')).toBeVisible();
+  await button(page, 'go, output 1').click();
+  await expect(margin(page)).toHaveText('go is held at 0. Next instruction: relax → walk. The run is now 18 ticks, failed; it was 56.');
+  await button(page, 'go, output 0, held at 0').click();
+  await expect(margin(page)).toHaveText('Released. Tick 56: crate 4 → 1, player 7 → 4, pushes 1 → 0. The machine halted.');
+  await expect(page.locator('#stage').getByText('on target')).toBeVisible();
+
+  // The reader's turn: the third pass improves nothing, so the run can do without it.
+  await button(page, 'your turn').click();
+  await button(page, 'Tick 34').click();
+  // After two passes every square knows its distance; the crate's own square keeps the 63 that a ? is stored as.
+  await expect(cells(page, 'distance')).toHaveText(['3', '4', '3', '2', '63', '2', '1', '0', '1']);
+  await button(page, 'go, output 1').click();
+  await expect(margin(page)).toHaveText('Pass 3 improved nothing: it was only there to find that out. Without it the run is 17 ticks shorter.');
+});
+
+test('eight crates: the room keeps only the numbers a walk can choose from, and the plan is still cut by one hold', async ({ page }) => {
+  await page.goto('/sokoban.html');
+  const numbers = page.locator('#stage .square text');
+  // With three crates every free square says how far it is. With eight, only the squares closer than the player do.
+  await walkTo(page, 'Three crates');
+  await expect(numbers).toHaveCount(36);
+  await walkTo(page, 'Eight crates');
+  await expect(numbers).toHaveText(['0', '1', '1', '2']);
+  await button(page, 'Forward one tick').click();
+  await expect(numbers).toHaveText(['0', '1']);
+  await button(page, 'Tick 4').click();
+  await expect(page.locator('#stage').getByText('board 2 of 8')).toBeVisible();
+  await expect(page.locator('#stage').getByText('1 / 8 on target')).toBeVisible();
+
+  await button(page, 'next').click();
+  await button(page, 'your turn').click();
+  await button(page, 'Tick 19').click();
+  await button(page, 'more, output 1').click();
+  await expect(margin(page)).toHaveText('Four are home. The other four boards were stored all the same, and nothing read them.');
+  await expect(page.locator('#stage').getByText('4 / 8 on target')).toBeVisible();
 });

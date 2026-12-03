@@ -36,7 +36,7 @@ function pressable(mark, ctx, key, name, radius, handler) {
 }
 
 /** The outer band is time: one numeral per tick, a window on the tick being looked at, and how the run ends. */
-function band(zone, view, ctx, wobble, local) {
+function band(zone, view, ctx, wobble, local, place) {
   const total = view.ticks.length;
   const stepOf = count => Math.min(45, 360 / (count + 2.4));
   const step = stepOf(total);
@@ -81,6 +81,19 @@ function band(zone, view, ctx, wobble, local) {
     );
     if (ctx.can(key)) pressable(mark, ctx, key, `Tick ${index}`, radius, () => ctx.setTick(index));
     zone.append(mark);
+  }
+  // A run in parts, such as a board per push, has its band cut where each part ends, and the part being played is inked
+  // along the band's inner edge. A tick shows the state after it, so the tick that ends a part already belongs to the next.
+  if (place.parts) {
+    const ends = view.ticks.filter(tick => tick.instruction === place.parts && tick.tick < total).map(tick => tick.tick);
+    for (const end of ends) {
+      const at = angle(end) + step / 2;
+      zone.append(svg('path', { class: 'part-cut', d: `M${pt(...polar(C, C, 150.5, at))} L${pt(...polar(C, C, 169.5, at))}` }));
+    }
+    const edge = tick => (tick === 0 ? angle(0) : tick === total ? angle(total) : angle(tick) + step / 2);
+    const from = ends.findLast(end => end <= view.tick) ?? 0;
+    const to = ends.find(end => end > view.tick) ?? total;
+    if (view.tick < total) zone.append(svg('path', { class: 'part-now', d: arc(149, edge(from), edge(to)) }));
   }
   // The window: two short strokes across the band, either side of the tick being looked at.
   // It slides round the band from the tick it was on. On a first drawing it has nowhere to slide from, so it is drawn in.
@@ -513,7 +526,7 @@ function render(place, view, ctx, local) {
   else if (inners[place.kind]) inners[place.kind](middle, place, view, ctx, wobble, local);
   else bankInner(middle, view, wobble);
   ring(between, view, ctx, wobble, local);
-  band(outer, view, ctx, wobble, local);
+  band(outer, view, ctx, wobble, local, place);
   const figure = svg(
     'svg',
     {

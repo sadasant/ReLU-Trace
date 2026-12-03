@@ -25,6 +25,12 @@ const glyphs = {
   turn: 'M5.5 6.5V-1.5C5.5 -4 4 -5 1.5 -5H-6M-2.5 -8.2L-6.2 -5L-2.5 -1.8',
   pair: 'M-7.5 -3.5H-.5V3.5H-7.5ZM1.5 -3.5H8.5V3.5H1.5Z',
   three: 'M-3.3 -8H3.3V-1.4H-3.3ZM-7.6 1H-1V7.6H-7.6ZM1 1H7.6V7.6H1Z',
+  // Two boxes on a wall with an arrow past the first ring; a little field of dots that grows from one corner;
+  // eight small boxes in a ring, and eight strewn about.
+  order: 'M-8 -9V9M-5.5 -1H.5V5H-5.5ZM-2.5 -3.5V-8.5M-4.8 -6.2L-2.5 -8.7L-.2 -6.2M4 -9a1.8 1.8 0 1 0 .1 0',
+  field: 'M-7 7a1.3 1.3 0 1 0 .1 0M0 7a1.3 1.3 0 1 0 .1 0M-7 0a1.3 1.3 0 1 0 .1 0M-1.5 -1.5H1.5V1.5H-1.5ZM6 6.2L8 8.2M8 6.2L6 8.2M6 -.8L8 1.2M8 -.8L6 1.2M-8 -7.8L-6 -5.8M-6 -7.8L-8 -5.8M-1 -7.8L1 -5.8M1 -7.8L-1 -5.8M6 -7.8L8 -5.8M8 -7.8L6 -5.8',
+  eight: 'M-2 -9H2V-5H-2ZM4.5 -6.5H8.5V-2.5H4.5ZM5 2.5H9V6.5H5ZM-2 5H2V9H-2ZM-9 2.5H-5V6.5H-9ZM-8.5 -6.5H-4.5V-2.5H-8.5Z',
+  scatter: 'M-8 -8H-4V-4H-8ZM1 -9H5V-5H1ZM5 -2H9V2H5ZM-3 -2H1V2H-3ZM-9 3H-5V7H-9ZM2 5H6V9H2Z',
 };
 const narrow = matchMedia('(max-width: 600px)');
 
@@ -37,12 +43,19 @@ export function mountMap(holder, { onTravel }) {
   function draw() {
     const focused = holder.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
     const layout = layouts[narrow.matches ? 'narrow' : 'wide'];
+    // A long trail draws its places closer together, so that all of them fit across. Their names would then run into
+    // each other, so every other place is named above its mark, and the trail sits lower to leave room for that.
+    const gap = Math.min(layout.gap, (layout.width - 2 * layout.left) / Math.max(1, trail.length - 1));
+    const crowded = gap < layout.gap;
+    const above = key => crowded && trail.indexOf(key) % 2 === 1;
+    const lower = crowded ? 10 + layout.lines * 15 : 0;
     const at = Object.fromEntries([
-      ...trail.map((key, index) => [key, [layout.left + index * layout.gap, layout.rise[index % 2]]]),
+      ...trail.map((key, index) => [key, [layout.left + index * gap, lower + layout.rise[index % 2]]]),
       ...apart.map((key, index) => [key, [layout.apart.left + index * layout.apart.gap, layout.apart.rise[index % 2]]]),
     ]);
-    const below = 34 + layout.lines * 15;
-    const height = Math.max(...Object.values(at).map(([, y]) => y)) + below + 8;
+    // "You are here" is written under the name, or straight under the mark when the name is above it and its neighbours' names leave room.
+    const below = key => (above(key) && layout.lines === 1 ? 36 : 34 + layout.lines * 15);
+    const height = Math.max(...Object.values(at).map(([, y]) => y)) + below() + 8;
     const wobble = wobbler(41);
     const figure = svg('svg', { viewBox: `0 0 ${layout.width} ${height}`, class: 'ink map-figure', role: 'group', 'aria-label': 'Map of this notebook' });
     trails = {};
@@ -82,7 +95,7 @@ export function mountMap(holder, { onTravel }) {
         // A network from elsewhere is a page with a folded corner; a place on the trail is a loop.
         stroke(page ? `${box(-13, -13, 26, 26, wobble, 0.7)} M7 -13L13 -7` : loop(0, 0, 14, wobble), done.has(key) || here ? 'on seen' : 'on'),
         svg('path', { class: 'glyph', d: glyphs[key] }),
-        names.map((text, index) => label(0, 34 + index * 15, text, here ? '' : 'off')),
+        names.map((text, index) => label(0, above(key) ? -24 - (names.length - 1 - index) * 15 : 34 + index * 15, text, here ? '' : 'off')),
         // A finished place keeps a pencil tick.
         done.has(key) && svg('path', { class: 'tick', d: 'M9 -15.5L12.6 -11L19.5 -21' }),
       );
@@ -105,7 +118,7 @@ export function mountMap(holder, { onTravel }) {
     }
     const [x, y] = at[current];
     marker = svg('g', { class: 'marker', transform: `translate(${x} ${y})` }, stroke(loop(0, 0, places[current].from ? 21 : 19, wobble), 'here'));
-    figure.append(marker, svg('g', { class: 'you', transform: `translate(${x} ${y})` }, label(0, below, 'you are here', 'note')));
+    figure.append(marker, svg('g', { class: 'you', transform: `translate(${x} ${y})` }, label(0, below(current), 'you are here', 'note')));
     holder.replaceChildren(figure);
     if (focused) holder.querySelector(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
   }

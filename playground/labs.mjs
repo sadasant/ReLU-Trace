@@ -1,5 +1,5 @@
-// What sits in the middle of the circle for the three machines after Neurons by Hand:
-// a ball and its three channels, a map of stops and roads, and a room with a crate in it.
+// What sits in the middle of the circle for the machines after Neurons by Hand:
+// a ball and its three channels, a map of stops and roads, and a room with crates in it.
 import { readout, room, stops } from './examples/by-hand.mjs';
 import { arrowVia, box, label, line, loop, press, pt, stroke, svg } from './ink.mjs';
 
@@ -99,44 +99,75 @@ function roads(zone, place, view, _ctx, wobble, local) {
   });
 }
 
-const SIDE = 20;
-const CELLS = room.columns * room.rows;
-const [X0, Y0] = [C - (room.columns * SIDE) / 2, C - (room.rows * SIDE) / 2 + 2];
-const centre = at => [X0 + (at % room.columns) * SIDE + SIDE / 2, Y0 + Math.floor(at / room.columns) * SIDE + SIDE / 2];
-const trail = (path, wobble) => path.map((at, index) => `${index ? 'L' : 'M'}${pt(centre(at)[0] + wobble(0.7), centre(at)[1] + wobble(0.7))}`).join(' ');
+/** Where a room's squares are drawn. The Sokoban rooms are seven squares by six; a small room is drawn larger. */
+function gridOf({ columns, rows }) {
+  const side = columns > 4 ? 20 : 34;
+  const [x0, y0] = [C - (columns * side) / 2, C - (rows * side) / 2 + 2];
+  const centre = at => [x0 + (at % columns) * side + side / 2, y0 + Math.floor(at / columns) * side + side / 2];
+  return { columns, rows, side, x0, y0, centre, cells: columns * rows, scale: side / 20 };
+}
+const ROOM = gridOf(room);
+const trail = (grid, path, wobble) => path.map((at, index) => `${index ? 'L' : 'M'}${pt(grid.centre(at)[0] + wobble(0.7), grid.centre(at)[1] + wobble(0.7))}`).join(' ');
+/** An arrow from one square towards the one beside it: it starts `lead` from the first centre and ends `stop` short of the second. */
+function between(grid, from, to, head, [lead, stop]) {
+  const [[x1, y1], [x2, y2]] = [grid.centre(from), grid.centre(to)];
+  const [ux, uy] = [Math.sign(x2 - x1), Math.sign(y2 - y1)];
+  const [start, end] = [[x1 + ux * lead, y1 + uy * lead], [x2 - ux * stop, y2 - uy * stop]];
+  return arrowVia(start, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2], end, head);
+}
 
 /**
  * A room: a square per cell, each holding its distance to 0, the spot behind the next push. Crates are crossed boxes, ticked
  * once they are home; targets are rings; the double ring is the player. `legs` are the walks so far, the last one in ink.
+ *
+ * A room with many crates is drawn `quiet`: only `job`, the crate this board pushes, is inked, with an arrow to `pushTo`.
+ * The crates that wait are pencil boxes, the ones that are home are pencil ticks, the numbers go faint, and only the walk
+ * of this push is kept. As a `funnel` it also keeps only the numbers closer than the player: all a walk can choose from.
  */
-function drawRoom(zone, ctx, wobble, local, { distance, player, crates, targets, legs, lost, reads, guesses = [], above, below }) {
-  const [width, height] = [room.columns * SIDE, room.rows * SIDE];
-  put(zone, stroke(box(X0, Y0, width, height, wobble, 0.8), 'band', 0));
-  for (let column = 1; column < room.columns; column++) put(zone, stroke(line([X0 + column * SIDE, Y0 + 1], [X0 + column * SIDE, Y0 + height - 1], wobble, 0.5), 'faint', 0.5));
-  for (let row = 1; row < room.rows; row++) put(zone, stroke(line([X0 + 1, Y0 + row * SIDE], [X0 + width - 1, Y0 + row * SIDE], wobble, 0.5), 'faint', 0.5));
+function drawRoom(zone, ctx, wobble, local, { grid = ROOM, distance, player, crates, targets, legs, lost, reads, guesses = [], above, below, quiet = false, funnel = false, job, pushTo, unknown = false, never, offer, taken }) {
+  const { side, x0, y0, centre, scale } = grid;
+  const [width, height] = [grid.columns * side, grid.rows * side];
+  const roomy = scale > 1 ? ' roomy' : '';
+  put(zone, stroke(box(x0, y0, width, height, wobble, 0.8), 'band', 0));
+  for (let column = 1; column < grid.columns; column++) put(zone, stroke(line([x0 + column * side, y0 + 1], [x0 + column * side, y0 + height - 1], wobble, 0.5), 'faint', 0.5));
+  for (let row = 1; row < grid.rows; row++) put(zone, stroke(line([x0 + 1, y0 + row * side], [x0 + width - 1, y0 + row * side], wobble, 0.5), 'faint', 0.5));
   // A held run is drawn over the one it replaced: the squares the original walked are dashed.
-  if (lost?.length > 1) put(zone, stroke(trail(lost, wobble), 'lost', 2));
+  if (lost?.length > 1) put(zone, stroke(trail(grid, lost, wobble), 'lost', 2));
   legs.forEach((leg, index) => {
-    if (leg.length > 1) put(zone, stroke(trail(leg, wobble), index === legs.length - 1 ? 'hop' : 'plan', 3));
+    const last = index === legs.length - 1;
+    if (leg.length > 1 && (last || !quiet)) put(zone, stroke(trail(grid, leg, wobble), last ? 'hop' : 'plan', 3));
   });
-  for (let at = 0; at < CELLS; at++) {
+  for (let at = 0; at < grid.cells; at++) {
     const mark = seat(...centre(at), 'square', `cell-${at}`);
-    if (reads.has(at)) put(mark, svg('circle', { class: 'read-ring', r: 8.5 }));
-    if (crates.includes(at)) {
-      put(mark, stroke(box(-6.5, -6.5, 13, 13, wobble, 0.5), 'on seen', 3), stroke(targets.includes(at) ? 'M-3.4 .4L-.8 3.4L4 -3.6' : cross(0, 0, 4), 'on', 3.5));
+    const far = distance[at] === room.blocked;
+    if (reads.has(at)) put(mark, svg('circle', { class: 'read-ring', r: 8.5 * scale }));
+    if (crates.includes(at) && quiet && at !== job) {
+      put(mark, stroke(targets.includes(at) ? 'M-3.4 .4L-.8 3.4L4 -3.6' : box(-5.5, -5.5, 11, 11, wobble, 0.5), 'plan', 3));
+    } else if (crates.includes(at)) {
+      const home = targets.includes(at);
+      put(mark, stroke(box(-6.5 * scale, -6.5 * scale, 13 * scale, 13 * scale, wobble, 0.5), 'on seen', 3), stroke(home ? `M${pt(-3.4 * scale, 0.4 * scale)}L${pt(-0.8 * scale, 3.4 * scale)}L${pt(4 * scale, -3.6 * scale)}` : cross(0, 0, 4 * scale), 'on', 3.5));
     } else if (targets.includes(at)) {
-      put(mark, stroke(loop(0, 0, 6, wobble), 'on', 2), svg('circle', { class: 'pip', r: 1.4 }));
-    } else if (distance[at] !== room.blocked || at === player) {
-      put(mark, svg('text', { y: 3.6, 'text-anchor': 'middle', class: `numeral field${at === player ? ' now' : distance[at] === 0 ? ' goal' : ''}`, text: distance[at] === room.blocked ? '' : distance[at] }));
+      put(mark, stroke(loop(0, 0, (quiet ? 5 : 6) * scale, wobble), quiet ? 'plan' : 'on', 2), svg('circle', { class: 'pip', r: (quiet ? 1.1 : 1.4) * scale }));
+    } else if (far ? unknown || at === player : !funnel || at === player || distance[at] < distance[player]) {
+      const text = far ? (unknown && at !== never ? '?' : '') : distance[at];
+      put(mark, svg('text', { y: 3.6 * scale, 'text-anchor': 'middle', class: `numeral field${roomy}${at === player ? ' now' : distance[at] === 0 ? ' goal' : quiet || far ? ' quiet' : ''}`, text }));
     }
     if (ctx.can('cell') && guesses.includes(at) && at !== player) pressable(mark, ctx, 'cell', `Square ${at}, ${distance[at]} from the spot`, 10, () => ctx.pressCell(at));
     put(zone, mark);
   }
+  // The push this board is for.
+  if (job !== undefined && pushTo !== undefined) put(zone, stroke(between(grid, job, pushTo, 5, [8, -3]), 'hop', 4));
+  // One square offers the square beside it a way to the spot. An offer that is taken is underlined where it lands.
+  if (offer) {
+    put(zone, stroke(between(grid, ...offer, 6, [9, 10]), `here${local.replay ? ' fresh landing' : ''}`, 6));
+    const [x, y] = centre(offer[1]);
+    if (taken) put(zone, stroke(`M${pt(x - 8, y + 12)} Q${pt(x, y + 14 + wobble(1))} ${pt(x + 8, y + 11)}`, `hop${local.replay ? ' fresh landing' : ''}`, 7));
+  }
   put(
     zone,
-    stroke(loop(...centre(player), 9.5, wobble), `here machine${local.ticked ? ' fresh landing' : ''}`, 4),
-    above && label(C, Y0 - 9, above, 'note small', 5),
-    label(C, Y0 + height + 20, below, 'note small', 5),
+    stroke(loop(...centre(player), 9.5 * scale, wobble), `here machine${local.ticked ? ' fresh landing' : ''}`, 4),
+    above && label(C, y0 - 9, above, 'note small', 5),
+    label(C, y0 + height + 16, below, 'note small', 5),
   );
 }
 
@@ -149,7 +180,9 @@ function walked(ticks, start, until = ticks.length) {
   }
   return path;
 }
-const distanceReads = tick => new Set((tick?.reads ?? []).filter(entry => entry.bank === 'distance').map(entry => entry.address % CELLS));
+const distanceReads = (tick, cells = ROOM.cells) => new Set((tick?.reads ?? []).filter(entry => entry.bank === 'distance').map(entry => entry.address % cells));
+const afterPush = (crate, target, started, distance, player) =>
+  crate === target ? 'on target' : started !== crate ? 'pushed' : distance[player] === 0 ? 'behind the crate' : `${distance[player]} to go`;
 
 /** One crate, one field: the room of the playground's introduction to Sokoban. */
 function crates(zone, place, view, ctx, wobble, local) {
@@ -165,26 +198,35 @@ function crates(zone, place, view, ctx, wobble, local) {
     lost: view.original && walked(view.original.ticks, start.player),
     reads: distanceReads(view.selected),
     guesses: ['north', 'east', 'south', 'west'].map(bank => view.snapshot.ram[bank][player]),
-    below: crate === room.target ? 'on target' : start.crate !== crate ? 'pushed' : distance[player] === 0 ? 'behind the crate' : `${distance[player]} to go`,
+    below: afterPush(crate, room.target, start.crate, distance, player),
   });
 }
 
 /** Any crates, and a board per push: the room shows the board the machine is on, and which board that is. */
 function boards(zone, place, view, ctx, wobble, local) {
   const { at, board } = view.snapshot.registers;
-  const here = view.snapshot.ram.crates;
+  const { crates: here, which, pushNorth, pushEast, pushSouth, pushWest } = view.snapshot.ram;
+  const cells = ROOM.cells;
   // Each push ends one walk and starts the next, from the square the crate left.
-  const legs = [[place.initial.registers.at % CELLS]];
+  const legs = [[place.initial.registers.at % cells]];
   for (const tick of view.ticks.slice(0, view.tick)) {
     const moved = tick.outcome === 'committed' && tick.transition.changes.at;
     if (!moved) continue;
-    legs.at(-1).push(moved.value % CELLS);
-    if (tick.instruction === 'push') legs.push([moved.value % CELLS]);
+    legs.at(-1).push(moved.value % cells);
+    if (tick.instruction === 'push') legs.push([moved.value % cells]);
   }
   const home = here.filter(crate => place.targets.includes(crate)).length;
+  // Which crate this board pushes and where to, read from the board as push reads it. A run that has ended has no push left.
+  const over = view.tick === view.ticks.length && view.status === 'halt';
+  const job = over ? undefined : here[which[board]];
+  const pushTo = over ? undefined : job - room.columns * pushNorth[board] + pushEast[board] + room.columns * pushSouth[board] - pushWest[board];
   drawRoom(zone, ctx, wobble, local, {
-    distance: view.snapshot.ram.distance.slice(board * CELLS, (board + 1) * CELLS),
-    player: at % CELLS,
+    quiet: true,
+    funnel: place.draw === 'funnel',
+    job,
+    pushTo,
+    distance: view.snapshot.ram.distance.slice(board * cells, (board + 1) * cells),
+    player: at % cells,
     crates: here,
     targets: place.targets,
     legs,
@@ -194,4 +236,34 @@ function boards(zone, place, view, ctx, wobble, local) {
   });
 }
 
-export const inners = { colors, roads, crates, boards };
+/** A small room whose field is made by gates: squares that say ? are not reached yet, and each tick one square makes its neighbour an offer. */
+function field(zone, place, view, ctx, wobble, local) {
+  const grid = gridOf(place.grid);
+  const { player, crate } = view.snapshot.registers;
+  const { distance } = view.snapshot.ram;
+  const start = place.initial.registers;
+  const tick = view.selected;
+  const relaxing = !tick || tick.instruction === 'relax' || tick.instruction === 'again';
+  const read = id => tick?.reads.find(entry => entry.id === id)?.value;
+  const pass = 1 + view.ticks.slice(0, view.tick).filter(entry => entry.instruction === 'again').length - (tick?.instruction === 'again' ? 1 : 0);
+  const unreached = distance.filter((value, at) => value === room.blocked && at !== crate).length;
+  drawRoom(zone, ctx, wobble, local, {
+    grid,
+    unknown: true,
+    // The square the crate started on was never part of the field. Once the crate has left it, it says nothing.
+    never: start.crate,
+    distance,
+    player,
+    crates: [crate],
+    targets: [place.target],
+    legs: [walked(view.ticks, start.player, view.tick)],
+    lost: view.original && walked(view.original.ticks, start.player),
+    reads: distanceReads(tick, grid.cells),
+    offer: tick?.instruction === 'relax' ? [read('from'), read('to')] : undefined,
+    taken: tick?.outcome === 'committed' && tick.transition.writes.some(write => write.bank === 'distance'),
+    above: relaxing ? `pass ${pass}` : undefined,
+    below: relaxing ? (unreached ? `${unreached} still ?` : 'every square reached') : afterPush(crate, place.target, start.crate, distance, player),
+  });
+}
+
+export const inners = { colors, roads, crates, boards, field };

@@ -62,8 +62,9 @@ test('one crate: every step is to a square beside the player, and the crate is p
 
 test('the Sokoban notebook: each stored plan replays as legal moves that bring every crate home', () => {
   const rooms = further();
-  assert.deepEqual(Object.keys(rooms), ['turn', 'pair', 'three']);
-  for (const [name, lab] of Object.entries(rooms)) {
+  assert.deepEqual(Object.keys(rooms), ['turn', 'pair', 'three', 'order', 'field', 'eight', 'scatter']);
+  // Every room but the one that makes its own field plays a stored plan.
+  for (const [name, lab] of Object.entries(rooms).filter(([, lab]) => lab.boards)) {
     const run = inspect(lab.machine, lab.initial, { limit: lab.limit });
     assert.equal(run.status, 'halt', name);
     assert.deepEqual(end(run).ram.crates.toSorted((a, b) => a - b), lab.targets.toSorted((a, b) => a - b), name);
@@ -92,4 +93,39 @@ test('the Sokoban notebook: each stored plan replays as legal moves that bring e
     // A board is stored for each push.
     assert.equal(pushes, lab.boards, name);
   }
+});
+
+test('order matters: the upper crate passes the near ring by, so that the lower crate can have it', () => {
+  const { order } = further();
+  const run = inspect(order.machine, order.initial, { limit: order.limit });
+  const [corner, near] = order.targets;
+  const pushes = run.ticks.filter(tick => tick.instruction === 'push').map(tick => run.stateAfter(tick.tick).ram.crates);
+  // One push puts the upper crate on the near ring, and the next takes it off again, to the corner.
+  assert.deepEqual(pushes.slice(0, 2).map(crates => crates[0]), [near, corner]);
+  assert.deepEqual(end(run).ram.crates, [corner, near]);
+});
+
+test('the field by gates: the machine relaxes the distances a search would find, and walks only once a pass improves nothing', () => {
+  const { field } = further();
+  const { machine, initial, limit, grid, target } = field;
+  const run = inspect(machine, initial, { limit });
+  assert.equal(run.status, 'halt');
+  assert.equal(end(run).registers.crate, target);
+  // Three squares by three, the crate in the middle, and 0 under it: steps round the crate, counted by hand.
+  assert.deepEqual(end(run).ram.distance, [3, 4, 3, 2, grid.blocked, 2, 1, 0, 1]);
+  const passes = run.ticks.filter(tick => tick.instruction === 'again').map(tick => tick.tick);
+  assert.equal(passes.length, 3);
+  assert.ok(run.ticks.every(tick => tick.tick <= passes[2] || ['walk', 'push'].includes(tick.instruction)));
+  assert.ok(run.ticks.every(tick => tick.tick > passes[2] || ['relax', 'again'].includes(tick.instruction)));
+
+  // Sent to walk after one pass, it stands on a square the field has not reached, and the walk fails where it stands.
+  const early = inspect(machine, initial, { limit, clamp: { tick: passes[0], instruction: 'again', signal: 'go' } });
+  assert.notEqual(early.status, 'halt');
+  assert.equal(end(early).ram.distance[initial.registers.player], grid.blocked);
+  assert.deepEqual([end(early).registers.player, end(early).registers.crate], [initial.registers.player, initial.registers.crate]);
+  // The last pass only finds out that nothing improves. Without it the run is that much shorter and ends the same.
+  const sooner = inspect(machine, initial, { limit, clamp: { tick: passes[1], instruction: 'again', signal: 'go' } });
+  assert.equal(sooner.status, 'halt');
+  assert.equal(end(sooner).registers.crate, target);
+  assert.equal(sooner.ticks.length, run.ticks.length - (passes[2] - passes[1]));
 });

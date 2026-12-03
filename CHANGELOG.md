@@ -11,10 +11,17 @@ The package is unchanged.
   - colors is the color lab's three neurons. Holding the lit gate removes the answer on one ball and changes it on another.
   - paths is the path lab's map, relaxed one road per tick. A refused offer is made again on the next pass.
   - Sokoban is one crate and the decoder's field of distances: walk to 0, the spot behind the crate, then push.
-- A second notebook, `sokoban.html`, that the Sokoban place leads to. Its rooms are a crate that has to turn, two crates and three. A room is planned before play in ordinary code and stored as boards, one per push; the gates walk each board's distances, push, and turn to the next board. It opens with the film from [Neural Programming](https://sadas.at/writing/neural-programming), which is fetched from sadas.at only when it is played; its poster is fetched with the page.
+- A second notebook, `sokoban.html`, that the Sokoban place leads to. Its first rooms are a crate that has to turn, two crates and three. A room is planned before play in ordinary code and stored as boards, one per push; the gates walk each board's distances, push, and turn to the next board. It opens with the film from [Neural Programming](https://sadas.at/writing/neural-programming), which is fetched from sadas.at only when it is played; its poster is fetched with the page.
+- Four more rooms in the Sokoban notebook, one new thing in each:
+  - **order matters**: two crates on a wall, where the plan has to pass the near ring by so that the other crate can have it.
+  - **the field by gates**: a small room that stores no field. The machine relaxes one with the gates of the path network, pass by pass, and only then walks and pushes.
+  - **eight crates**, one push each, and **eight, scattered**, a plan of 26 boards played by the same two instructions.
+- A room with crates that wait is drawn for one push at a time: the crate this board pushes is in ink, with an arrow where it goes, the others are in pencil, and only the walk of this push is kept. From eight crates on, only the squares closer than the player keep their number. The band of ticks is cut into boards, or into passes, and the one being played is inked.
 - Tests for the new machines, which replay every stored push as a legal Sokoban move, and browser tests for the new places and for the walk from one notebook to the other.
 
 ### Changed
+- What is written above the drawing takes the same room on every sentence, so the drawing no longer moves down when a sentence is longer, or when what stands beside it grows. On a wide screen 740px tall or more it also stays put when the tutorial hands over to the reader. A phone under 620px tall has no room to spare for any of this.
+- A map with more places than fit across names every other place above its mark.
 - A tick that ran eight gates or more draws its diamonds smaller, and two long runs are drawn above one another as pips.
 - On a phone, a gate that adds up four terms or more writes them two abreast.
 - The playground plays a tick in the order it ran: the window slides to the tick, the gates are sketched one after another, the machine's ring travels along the hop, and the written cells are inked over what they held.
