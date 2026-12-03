@@ -5,9 +5,9 @@ import { mount as mountDial } from './hinge.mjs';
 import { el, svg } from './ink.mjs';
 import { mountMap } from './map.mjs';
 import { chapters, compute, describe, order, places } from './model.mjs';
+import { paperOf, sketchOnSight, turnPage } from './motion.mjs';
 
 const $ = id => document.getElementById(id);
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // What the reader is looking at. Entering a tutorial frame sets it; after that every press changes it,
@@ -74,14 +74,16 @@ function enter(index, forward = false) {
   if (frame.input !== undefined) state.input = typeof frame.input === 'function' ? frame.input(state.input) : frame.input;
   state.gate = frame.gate;
   state.clamp = frame.hold && { tick: frame.tick, ...frame.hold };
-  if (!frame.play || !forward || calm.matches) return;
+  if (!frame.play || !forward) return;
   state.tick = frame.play[0];
-  frame.play.slice(1).forEach((tick, beat) => {
+  // A played run leaves each tick a second: long enough for its quick beats to finish before the next one starts.
+  frame.play.slice(1).forEach((tick, beat, rest) => {
     beats.push(
       setTimeout(() => {
         state.tick = tick;
         render();
-      }, 750 * (beat + 1)),
+        if (beat === rest.length - 1) beats = [];
+      }, 1000 * (beat + 1)),
     );
   });
 }
@@ -138,7 +140,7 @@ function render({ arriving = false, note } = {}) {
   if (met && !table.hasAttribute('data-met')) note = place.goal.done;
   table.toggleAttribute('data-met', Boolean(met));
   if (met) map.finish(state.key);
-  const ctx = { tutorial: Boolean(frame), can, asked: key => Boolean(frame) && can(key), picked: state.gate, arriving, setTick, setGate, setClamp, setInput, pressCell };
+  const ctx = { tutorial: Boolean(frame), can, asked: key => Boolean(frame) && can(key), picked: state.gate, arriving, quick: beats.length > 0, setTick, setGate, setClamp, setInput, pressCell };
   if (aiming) ctx.walk = () => go(1);
   for (const name of ['focus', 'show', 'banks', 'registers', 'both']) ctx[name] = frame?.[name];
   stages[place.kind === 'gate' ? 'dial' : 'circle'].update(place, view, ctx);
@@ -204,31 +206,58 @@ const map = mountMap($('map'), { onTravel: travel });
 /** Bring the page onto the screen, with the map above it when both fit. */
 function land() {
   const fits = $('map').offsetHeight + table.offsetHeight + 28 <= innerHeight;
-  (fits ? $('map') : table).scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
+  (fits ? $('map') : table).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/** Walk to another place: the page's contents fold away, the ring walks the trail, and the new machine is drawn on the same page. */
+// Walks are counted, so that one that is overtaken by the next leaves the page to it.
+let walks = 0;
+
+/** Walk to another place: the page is turned, the ring walks the trail, and the new machine is drawn on the page that is now on top. */
 async function travel(key) {
   if (state.busy || !key || key === state.key) return;
   state.busy = true;
+  const walk = ++walks;
   stopBeats();
-  const quick = calm.matches;
+  table.classList.remove('arriving');
   // The page keeps its height while it is empty, so nothing below it moves.
   table.style.minHeight = `${table.offsetHeight}px`;
-  if ($('map').getBoundingClientRect().top < 0) $('map').scrollIntoView({ behavior: quick ? 'auto' : 'smooth', block: 'start' });
-  table.classList.add('leaving');
-  await Promise.all([map.walk(state.key, key), wait(quick ? 0 : 280)]);
-  Object.assign(state, { key, ...start });
-  if (currentPlace().frames.length) enter(0);
-  before = undefined;
-  say.textContent = '';
-  table.removeAttribute('data-met');
-  map.arrive(key);
-  render({ arriving: true });
-  table.classList.remove('leaving');
-  table.classList.add('arriving');
-  await wait(quick ? 0 : 520);
-  table.classList.remove('arriving');
+  if ($('map').getBoundingClientRect().top < 0) $('map').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const onward = order.indexOf(key) > order.indexOf(state.key);
+  const walked = map.walk(state.key, key);
+  const show = () => {
+    Object.assign(state, { key, ...start });
+    if (currentPlace().frames.length) enter(0);
+    before = undefined;
+    say.textContent = '';
+    table.removeAttribute('data-met');
+    render({ arriving: true });
+  };
+  if (onward) {
+    // Walking on: this page is turned over its holes, and the next machine is drawn on the blank page underneath.
+    const leaf = paperOf(table);
+    table.classList.add('leaving');
+    await Promise.all([walked, turnPage(leaf, 'over')]);
+    leaf.remove();
+    show();
+    map.arrive(key);
+    table.classList.replace('leaving', 'arriving');
+    // The reader has arrived and may walk on at once. If they do, that walk takes over the page while this one is still drawing it.
+    state.busy = false;
+    await wait(520);
+    if (walk !== walks) return;
+    table.classList.remove('arriving');
+  } else {
+    // Walking back: the earlier page, already drawn, is turned back over this one, which lies flat until it is covered.
+    const under = paperOf(table, 1);
+    table.classList.add('leaving');
+    show();
+    const leaf = paperOf(table);
+    await Promise.all([walked, turnPage(leaf, 'back')]);
+    map.arrive(key);
+    table.classList.remove('leaving');
+    under.remove();
+    leaf.remove();
+  }
   table.style.minHeight = '';
   land();
   state.busy = false;
@@ -285,3 +314,4 @@ $('to-playground').onclick = event => {
 
 enter(0);
 render({ arriving: true });
+sketchOnSight(document.querySelectorAll('.step-glyph'));

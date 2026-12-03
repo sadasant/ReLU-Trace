@@ -56,7 +56,7 @@ main:focus { outline: none; }
 
 .custom-actions { display: flex; flex-wrap: wrap; gap: 0 28px; }
 .custom-actions button { display: inline-flex; align-items: center; min-height: 44px; font: 17px/1.4 var(--reading); text-decoration: underline; text-decoration-color: var(--pencil); }
-#custom-json { display: block; width: 100%; padding: 22px 0; border: 0; color: var(--secondary-ink); background: var(--sketch-rule) left top / 100% 10px no-repeat, var(--sketch-rule) left bottom / 100% 10px no-repeat; font: 14px/1.7 var(--mono); resize: vertical; }
+.editor textarea { display: block; width: 100%; padding: 22px 0; border: 0; color: var(--secondary-ink); background: var(--sketch-rule) left top / 100% 10px no-repeat, var(--sketch-rule) left bottom / 100% 10px no-repeat; font: 14px/1.7 var(--mono); resize: vertical; }
 noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 
 .principles { list-style: none; padding: 0; margin: 12px 0 0; counter-reset: step; }
@@ -101,9 +101,6 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 }
 @media (max-width: 400px) {
   .footer-links span { flex-basis: 100%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .heading-underline path, .relu-sketch path, .relu-sketch .label { animation: none; }
 }
 
 /* The playground. Only the notebook palette: paper, ink, pencil, and tints of ink. State is told by line, weight and fill. */
@@ -176,17 +173,25 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 .map.walking .place { pointer-events: none; }
 
 /* The page: a notebook page, set apart from the rest of the paper. */
-.table { position: relative; margin-top: 6px; padding: 16px 28px 14px 46px; background: rgb(233 231 223 / .035); scroll-margin-top: 6px; transition: min-height 240ms ease; }
+.notebook { position: relative; margin-top: 6px; }
+.table { position: relative; background: rgb(233 231 223 / .035); padding: 16px 28px 14px 46px; scroll-margin-top: 6px; transition: min-height 240ms ease; }
 .table::before { content: ""; position: absolute; left: 15px; top: 22px; bottom: 22px; width: 12px; background: radial-gradient(circle at 6px 6px, var(--paper) 3.6px, var(--pencil) 3.9px, var(--pencil) 4.6px, transparent 5px) 0 0 / 12px 34px no-repeat round; opacity: .6; }
 .table-edge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--pencil); stroke-width: 1.15; pointer-events: none; }
 .table-edge path { vector-effect: non-scaling-stroke; }
 .table-edge .second { opacity: .35; }
-/* Walking to another place folds the page's contents away and draws the new machine in. The page keeps its height meanwhile. */
-.fold { transform-origin: top; transition: transform 280ms ease, opacity 220ms ease; }
+/* Walking to another place empties the page and draws the new machine on it. The page keeps its height meanwhile.
+   A paper copy of the page is turned about the holes meanwhile: see .leaf. */
 .fold-inner { min-width: 0; display: grid; gap: 8px; align-content: start; }
-.table.leaving .fold { transform: scaleY(.04); opacity: 0; }
-.table.arriving .fold { animation: unfold 420ms ease both; }
-@keyframes unfold { from { transform: scaleY(.04); opacity: 0; } }
+.table.leaving .fold { opacity: 0; }
+/* A leaf is a copy of the page as paper, laid exactly over it for as long as a turn takes. It is opaque and blank on its back,
+   and it is cut into upright strips so that it bends as it is turned. motion.mjs builds and turns it. */
+.leaf { position: absolute; z-index: 2; pointer-events: none; }
+.leaf .strip { position: absolute; top: 0; bottom: 0; transform-origin: left center; background: linear-gradient(rgb(233 231 223 / .035), rgb(233 231 223 / .035)), var(--paper); }
+/* The copy is cut to its strip by a box that is not itself turned: WebKit does not clip to a box that is turned in depth. */
+.leaf .face { position: absolute; inset: 0; overflow: hidden; }
+.leaf .table { background: none; }
+.leaf .light { position: absolute; inset: 0; background: var(--ink); opacity: 0; }
+.leaf * { animation: none !important; transition: none !important; }
 .table.arriving .circle-figure .stroke:not(.lost) { stroke-dasharray: 1 2; animation: draw 480ms calc(var(--order, 0) * 55ms + 200ms) cubic-bezier(.45, 0, .25, 1) both; }
 .table-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .table-head h3 { font: 30px/1.3 var(--hand); }
@@ -303,13 +308,56 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 .circle .stepper path { stroke: var(--ink); stroke-width: 1.4; }
 .circle .stepper.step path { stroke-width: 1.2; }
 .circle .stepper.spent { opacity: .25; }
-/* One tick, played in three beats: the read cell lights, the gates fill in one by one, then the hop lands. */
+/* The window turns about the middle of the circle when it slides to another tick. */
+.circle .window { transform-origin: 180px 180px; }
+/* Marks that are only there to be seen leaving: a tick the hold cost, and what a held gate had computed. */
+.circle .ghost-tick text, .circle .spilled { opacity: 0; pointer-events: none; }
+.circle .spilled { fill: var(--ink); font: 600 15px var(--mono); }
+.cell { position: relative; }
+
+/* One tick, played in order. The window slides to it and the read cell lights. From --lead the gates are sketched one by one,
+   --beat apart. At --land the hop is drawn and the machine's ring follows it. At --ink-at the writes are inked over what was there. */
 .ticked .read-ring { animation: reading 1100ms both; }
 @keyframes reading { 12%, 60% { opacity: 1; } }
-.ticked .gate-mark { animation: appear 260ms calc(var(--order) * 110ms + 220ms) both; }
-.ticked .gate-label { animation: appear 260ms calc(var(--gates) * 110ms + 220ms) both; }
-.ticked .landing { animation-delay: calc(var(--gates) * 110ms + 380ms); }
+.ticked .gate-mark, .ticked .gate-label { animation: appear 220ms calc(var(--order) * var(--beat) + var(--lead)) both; }
+.ticked .gate-mark .stroke { stroke-dasharray: 1 2; animation: draw 300ms calc(var(--order) * var(--beat) + var(--lead)) cubic-bezier(.45, 0, .25, 1) both; }
+.ticked .wire { animation: appear 220ms var(--land) both; }
+.ticked .landing { animation-delay: var(--land); }
+.ticked .end.reached { animation: reach 260ms var(--land) both; }
+@keyframes reach { from { stroke: var(--pencil); stroke-width: 1.15; opacity: .7; fill-opacity: 0; } }
+.ticked .cell.written[data-before] { animation: inked 240ms var(--ink-at) both; }
+.ticked .cell.written[data-before]::before { content: attr(data-before); position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink); font-weight: 400; animation: blotted 200ms var(--ink-at) both; }
+@keyframes inked { from { background-color: transparent; border-color: var(--faint); color: transparent; } }
+@keyframes blotted { to { opacity: 0; } }
+
+/* A hold, as it is made: the computed value spills out of the diamond, the 0 is written in, its dot drops to the floor,
+   the hops the run lost go dashed one by one, and the ticks it lost fall off the band. */
+.held-now .spilled { animation: spill 460ms 140ms cubic-bezier(.5, 0, .9, .6) both; }
+@keyframes spill { from { opacity: 1; } to { opacity: 0; transform: translateY(17px); } }
+.held-now .gate-mark text.given { animation: appear 240ms 480ms both; }
+.held-now .hinge .drop { stroke-dasharray: 1 2; animation: draw 380ms 200ms cubic-bezier(.45, 0, .25, 1) both; }
+.held-now .hinge .dot.given { animation: fall 380ms 260ms cubic-bezier(.55, 0, .9, .5) both; }
+@keyframes fall { from { transform: translateY(var(--fall)); } }
 .held-now .lost { animation: appear 520ms calc(var(--order) * 130ms + 250ms) both; }
+.held-now .ghost-tick text { animation: shed 520ms calc(var(--order) * 110ms + 240ms) cubic-bezier(.5, 0, .9, .6) both; }
+@keyframes shed { from { opacity: .9; } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.held-now .end, .released .end { animation: appear 320ms 520ms both; }
+.held-now .runs { animation: appear 420ms 620ms both; }
+/* Released: the dot rises back to what the gate computed, and the ticks return one after another. */
+.released .hinge .dot { animation: fall 340ms 60ms cubic-bezier(.2, .7, .3, 1) both; }
+.released .tick-mark.returned { animation: appear 300ms calc(var(--order) * 80ms + 160ms) both; }
+
+/* The sketches beside the introduction are drawn after the one in the heading, a stroke at a time. */
+.margin-sketch path { stroke-dasharray: 1 2; animation: draw 520ms var(--at) cubic-bezier(.45, 0, .25, 1) both; }
+.margin-sketch path:nth-child(2) { animation-delay: calc(var(--at) + 220ms); }
+.margin-sketch path:nth-child(3) { animation-delay: calc(var(--at) + 440ms); }
+.margin-sketch path:nth-child(4) { animation-delay: calc(var(--at) + 660ms); }
+.margin-sketch text { animation: appear 360ms calc(var(--at) + 900ms) both; }
+/* The three glyphs further down wait for the reader, then draw themselves once. */
+.unsketched path { opacity: 0; }
+.sketched .line { stroke-dasharray: 1 2; animation: draw 760ms cubic-bezier(.45, 0, .25, 1) both; }
+.sketched .line ~ .line { animation-delay: 300ms; }
+.sketched .dashed { animation: appear 420ms 760ms both; }
 
 /* One gate alone: the bend, drawn large, with a dot to drag. */
 .dial-figure.able { touch-action: pan-y; cursor: ew-resize; }
@@ -319,7 +367,7 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 /* Your own machine. */
 .editor summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--pencil); font: 12px/1.8 var(--mono); cursor: pointer; }
 .editor summary code { color: var(--secondary-ink); font: inherit; }
-.editor #custom-json { padding: 16px 0; font-size: 13px; line-height: 1.6; }
+.editor textarea { padding: 16px 0; font-size: 13px; line-height: 1.6; }
 .editor .custom-error { color: var(--ink); text-decoration: underline wavy var(--pencil); text-underline-offset: .3em; }
 .editor .custom-actions { justify-content: flex-end; }
 
@@ -414,9 +462,6 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
   .dial-figure { width: min(100%, 340px, 40svh); }
   .memory { gap: 3px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ink .fresh, .ink .halo.asked, .prompt::before, .say.said, .margin.said, .table.arriving .fold, .table.arriving .circle-figure .stroke, .ticked .gate-mark, .ticked .gate-label, .ticked .read-ring, .held-now .lost { animation: none !important; }
-  .fold, .table, .zone, .toggle .pencil, .nav-link, .ink .halo { transition: none; }
 }
 
 /* Grids here are single columns that may shrink: long gate names wrap instead of widening the page. */
