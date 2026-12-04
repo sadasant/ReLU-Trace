@@ -425,7 +425,7 @@ async function atRest(page) {
  * Walks the places of one page at one size, through each tutorial and into its task, and says where the notebook page outgrew
  * the screen. Where the screen has the room, it also says where the drawing moved: what is written above it always takes the
  * same room, so it starts at one height on every sentence of every place. A short phone cannot spare that room. The reader's
- * turn has more on the page, and keeps the drawing where it was only on a wide screen that is 740px tall or more.
+ * turn has more on the page, and keeps the drawing where it was only on a screen that is 740px tall or more.
  */
 async function fitsOneScreen(page, path, places, [width, height]) {
   await page.setViewportSize({ width, height });
@@ -436,10 +436,12 @@ async function fitsOneScreen(page, path, places, [width, height]) {
   const fits = async (where, turn = false) => {
     expect((await page.locator('#table').boundingBox()).height, `${where}, at ${width}×${height}`).toBeLessThanOrEqual(height);
     expect(await sideways(page), `${where}, at ${width}×${height}`).toBeLessThanOrEqual(0);
-    if (short || (turn && (width <= 720 || height < 740))) return;
-    const top = await page.evaluate(() => Math.round(document.querySelector('#stage .circle-figure, #stage .dial-figure').getBoundingClientRect().top - document.getElementById('table').getBoundingClientRect().top));
+    if (short || (turn && height < 740)) return;
+    const top = await page.evaluate(() => document.querySelector('#stage .circle-figure, #stage .dial-figure').getBoundingClientRect().top - document.getElementById('table').getBoundingClientRect().top);
     drawnAt ??= top;
-    expect(top, `where the drawing starts: ${where}, at ${width}×${height}`).toBe(drawnAt);
+    // Compared as measured, not rounded: Firefox puts the drawing 169.50006px down on one place and 169.49998px on the next,
+    // which is the same place and rounds to two different numbers.
+    expect(Math.abs(top - drawnAt), `how far the drawing moved: ${where}, at ${width}×${height}, from ${drawnAt} to ${top}`).toBeLessThan(0.5);
   };
   for (const [index, place] of places.entries()) {
     if (index || path === '/') {
@@ -469,6 +471,27 @@ async function fitsOneScreen(page, path, places, [width, height]) {
     await fits(`${place}, your turn, a gate held`, true);
   }
 }
+test('on a laptop the map stays on the screen, above the page, after a walk', async ({ page }) => {
+  // Two rows of places would push the map off a window this tall, so the networks set apart stand beside the trail.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const [path, place] of [
+    ['/', 'Three colors'],
+    ['/sokoban.html', 'Two crates'],
+  ]) {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await walkTo(page, place);
+    await atRest(page);
+    await expect(page.locator('#map'), path).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#table'), path).toBeInViewport({ ratio: 1 });
+  }
+  // The way to the Sokoban notebook is still written beside its place, and ends inside the page.
+  await page.goto('/');
+  const link = await page.getByRole('link', { name: 'Open the Sokoban notebook' }).boundingBox();
+  const table = await page.locator('#table').boundingBox();
+  expect(link.x + link.width).toBeLessThanOrEqual(table.x + table.width);
+});
+
 // The smallest phone, a phone with the browser's bars showing, a narrow tall phone, a current phone, a short laptop, and a desktop.
 const sizes = [
   [320, 568],

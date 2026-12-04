@@ -32,7 +32,7 @@ On a phone the gate and the memory share the space under the drawing. Two tabs, 
 
 ## Three networks from Neurons by Hand
 
-Under the trail, set apart, are three pages with a folded corner. They are not more lessons about the debugger. They are networks from [Neurons by Hand](https://sadasant.github.io/neurons-by-hand/), rebuilt small as machines in [`examples/by-hand.mjs`](../examples/by-hand.mjs), to use the debugger on. Each has a tutorial and ends with a task.
+Set apart from the trail, beside it on a wide screen and under it on a narrower one, are three pages with a folded corner. They are not more lessons about the debugger. They are networks from [Neurons by Hand](https://sadasant.github.io/neurons-by-hand/), rebuilt small as machines in [`examples/by-hand.mjs`](../examples/by-hand.mjs), to use the debugger on. Each has a tutorial and ends with a task.
 
 - **colors** is the color lab's three neurons, with its weights doubled so that every sum is a whole number. A ball goes in as red, green and blue, and the answer is the one largest score. Hold `reddish` on the first ball and no answer is left. On the mix, `190 200 30`, hold `greenish` and the answer changes to red. A lit gate was the whole reason once and not the second time.
 - **paths** is the path lab's map of six stops. Each tick offers one stop a shorter way through a neighbour, with the `saved` and `improves` gates of **a wrong write**. Hold `improves` on tick 6 and the offer is thrown away, but the run grows from 38 ticks to 57 and ends with the same distances: the next pass makes the offer again.

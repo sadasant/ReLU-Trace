@@ -1,16 +1,22 @@
 // A page's map: its places on one trail, each named for what it teaches.
 // Walking takes a moment, and the ring that means "here" walks it.
-// The playground's map has a second group set apart under the trail: networks from Neurons by Hand, drawn as pages, not loops.
+// The playground's map has a second group set apart from the trail: networks from Neurons by Hand, drawn as pages, not loops.
 import { arrowVia, box, label, line, loop, press, pt, stroke, svg, wobbler } from './ink.mjs';
 import { order, places } from './model.mjs';
 
+const trail = order.filter(key => !places[key].from);
+const apart = order.filter(key => places[key].from);
 // One line of places either way. On a phone the names take two lines so that six fit across.
+// The group set apart has a row of its own under the trail. On a screen wide enough for the whole page the map takes the
+// page's width: the group then stands beside the trail, under its name, and the trail stops short of it. A second row
+// would make the map too tall to stay above the page on a laptop.
 const layouts = {
   wide: { width: 700, gap: 124, left: 40, rise: [22, 30], lines: 1, apart: { left: 288, gap: 124, rise: [132, 140], title: [118, 132] } },
   narrow: { width: 340, gap: 56, left: 30, rise: [22, 28], lines: 2, apart: { left: 74, gap: 96, rise: [152, 158], title: [170, 114] } },
+  broad: apart.length
+    ? { width: 1000, gap: 110, left: 42, reach: 592, rise: [46, 54], lines: 1, apart: { left: 670, gap: 74, rise: [48, 54], title: [744, 16], beside: true } }
+    : { width: 1000, gap: 124, left: 42, rise: [22, 30], lines: 1 },
 };
-const trail = order.filter(key => !places[key].from);
-const apart = order.filter(key => places[key].from);
 const glyphs = {
   one: 'M0 -7.4L7.4 0L0 7.4L-7.4 0L.3 -7.7',
   chase: 'M-7 .5C-3 -.3 2 .6 6.5 0M2.5 -4L7 0L2.8 4.2',
@@ -33,6 +39,8 @@ const glyphs = {
   scatter: 'M-8 -8H-4V-4H-8ZM1 -9H5V-5H1ZM5 -2H9V2H5ZM-3 -2H1V2H-3ZM-9 3H-5V7H-9ZM2 5H6V9H2Z',
 };
 const narrow = matchMedia('(max-width: 600px)');
+// The page is 960px wide from here on: see .shell in style.css.
+const broad = matchMedia('(min-width: 1072px)');
 
 export function mountMap(holder, { onTravel }) {
   let current = order[0];
@@ -42,10 +50,10 @@ export function mountMap(holder, { onTravel }) {
 
   function draw() {
     const focused = holder.contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
-    const layout = layouts[narrow.matches ? 'narrow' : 'wide'];
+    const layout = layouts[narrow.matches ? 'narrow' : broad.matches ? 'broad' : 'wide'];
     // A long trail draws its places closer together, so that all of them fit across. Their names would then run into
     // each other, so every other place is named above its mark, and the trail sits lower to leave room for that.
-    const gap = Math.min(layout.gap, (layout.width - 2 * layout.left) / Math.max(1, trail.length - 1));
+    const gap = Math.min(layout.gap, ((layout.reach ?? layout.width - layout.left) - layout.left) / Math.max(1, trail.length - 1));
     const crowded = gap < layout.gap;
     const above = key => crowded && trail.indexOf(key) % 2 === 1;
     const lower = crowded ? 10 + layout.lines * 15 : 0;
@@ -57,7 +65,7 @@ export function mountMap(holder, { onTravel }) {
     const below = key => (above(key) && layout.lines === 1 ? 36 : 34 + layout.lines * 15);
     const height = Math.max(...Object.values(at).map(([, y]) => y)) + below() + 8;
     const wobble = wobbler(41);
-    const figure = svg('svg', { viewBox: `0 0 ${layout.width} ${height}`, class: 'ink map-figure', role: 'group', 'aria-label': 'Map of this notebook' });
+    const figure = svg('svg', { viewBox: `0 0 ${layout.width} ${height}`, class: `ink map-figure${layout === layouts.broad ? ' broad' : ''}`, role: 'group', 'aria-label': 'Map of this notebook' });
     trails = {};
     order.slice(1).forEach((key, index) => {
       // The ring crosses from the trail to the group set apart, but no trail is drawn between them: they are not one walk.
@@ -70,7 +78,8 @@ export function mountMap(holder, { onTravel }) {
       // What the group set apart is, and where it comes from.
       const [x, y] = layout.apart.title;
       const from = places[apart[0]].from;
-      if (layout.lines === 1) {
+      if (layout.apart.beside) figure.append(label(x, y, from, 'title'));
+      else if (layout.lines === 1) {
         const [firstX, firstY] = at[apart[0]];
         figure.append(
           label(x, y, from, 'title'),
@@ -167,6 +176,7 @@ export function mountMap(holder, { onTravel }) {
   }
 
   narrow.addEventListener('change', draw);
+  broad.addEventListener('change', draw);
   draw();
   return { walk, arrive, finish };
 }

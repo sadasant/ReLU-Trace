@@ -161,6 +161,8 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 /* The map: one trail of places above the page. The ring that says "you are here" walks it. */
 .map { margin: 4px 0 0; scroll-margin-top: 6px; }
 .map-figure { width: 100%; max-width: 720px; height: auto; }
+/* On a wide screen the map takes the page's width. */
+.map-figure.broad { max-width: none; }
 .map .trail { stroke: var(--pencil); stroke-dasharray: 3 6; opacity: .65; }
 .map .pad { fill: var(--paper); stroke: none; }
 .map .glyph { stroke: var(--pencil); stroke-width: 1.2; }
@@ -209,8 +211,9 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
 .table { --above: 93px; }
 .say, .about { min-height: var(--above); }
 [data-kind="custom"] .about { min-height: 0; }
-/* With the tutorial closed there is more beside the drawing, and on a screen under 740px tall the page would outgrow it.
-   There the description, or the reader's task, takes only the room it needs, and the drawing moves up when the tutorial closes. */
+/* With the tutorial closed there is more beside the drawing, or under it on a phone, and on a screen under 740px tall the
+   page would outgrow it. There the description, or the reader's task, takes only the room it needs, and the drawing moves up
+   when the tutorial closes. */
 @media (max-height: 739px) { .about { min-height: 0; } }
 .say.said { animation: appear 380ms both; }
 .guide-nav { display: flex; align-items: center; gap: 12px; }
@@ -414,10 +417,8 @@ noscript { color: var(--pencil); font: 12px/1.8 var(--mono); }
   .short { display: inline; }
   .toggle { font-size: 19px; }
   .say, .about.goal { font-size: 20px; line-height: 1.3; }
-  /* Four lines on a phone. The reader's task takes only the room it needs there, however tall the phone: with the
-     tutorial closed the page has more under the drawing. */
+  /* Four lines on a phone. */
   .table { --above: 104px; }
-  .about { min-height: 0; }
   .margin { min-height: 4.4em; font-size: 12px; }
   [data-mode="free"] .margin { min-height: 3em; }
   .registers { gap: 4px 10px; font-size: 12px; }
