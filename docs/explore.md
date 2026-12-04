@@ -2,7 +2,7 @@
 
 Open [the playground](https://sadasant.github.io/ReLU-Trace/). If you are starting from the source checkout, use the [local playground instructions](contribute.md#serve-the-playground).
 
-The playground is a map of six places. Each opens with a tutorial that asks for one press at a time and ends by setting you a task. This guide covers the second place, **Pointer chase**, with the tutorial closed, so that you choose every press yourself.
+The playground is a map: a trail of six places, and three networks set apart from it, which have [a section of their own](#three-networks-from-neurons-by-hand) below. Each opens with a tutorial that asks for one press at a time and ends by setting you a task. This guide covers the second place, **Pointer chase**, with the tutorial closed, so that you choose every press yourself.
 
 ## Read the drawing
 
