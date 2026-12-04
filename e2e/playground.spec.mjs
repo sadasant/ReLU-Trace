@@ -520,8 +520,8 @@ test('the networks from Neurons by Hand fit one screen too', async ({ page }) =>
 });
 
 test('the rooms of the Sokoban notebook fit one screen, up to eight crates', async ({ page }) => {
-  test.setTimeout(300_000);
-  const rooms = ['A turn', 'Two crates', 'Three crates', 'Order matters', 'The field by gates', 'Eight crates', 'Eight, scattered'];
+  test.setTimeout(360_000);
+  const rooms = ['A turn', 'Two crates', 'Three crates', 'Order matters', 'The field by gates', 'Eight crates', 'Eight, scattered', 'A fault'];
   for (const size of sizes) await fitsOneScreen(page, '/sokoban.html', rooms, size);
 });
 
@@ -726,4 +726,32 @@ test('eight crates: the room keeps only the numbers a walk can choose from, and 
   await button(page, 'more, output 1').click();
   await expect(margin(page)).toHaveText('Four are home. The other four boards were stored all the same, and nothing read them.');
   await expect(page.locator('#stage').getByText('4 / 8 on target')).toBeVisible();
+});
+
+test('a fault: the run fails on its last push, and holding the gate that is wired wrong brings both crates home', async ({ page }) => {
+  await page.goto('/sokoban.html');
+  await walkTo(page, 'A fault');
+  await atRest(page);
+  await button(page, 'Tick 22').click();
+  // The push is thrown away whole, so the second crate stays where the fifth push left it.
+  await expect(margin(page)).toHaveText('Tick 22 failed: Register at 274 is outside [0, 251]. Nothing was written.');
+  await expect(page.locator('#stage').getByText('1 / 2 on target')).toBeVisible();
+  await button(page, 'next').click();
+
+  // The tutorial does not name the gate. A hold that is not the cure leaves the run failed.
+  await button(page, 'your turn').click();
+  await expect(page.getByText('Your turn. Hold the gate at fault, so both crates come home.')).toBeVisible();
+  await button(page, 'Tick 22').click();
+  await expect(cells(page, 'crates')).toHaveText(['3', '22']);
+  await button(page, 'follow, output 274').click();
+  await button(page, 'follow, output 274').click();
+  await expect(margin(page)).toContainText('follow is held at 0.');
+  await expect(margin(page)).toContainText('failed');
+  await button(page, 'follow, output 0, held at 0').click();
+  // remain says a board is left after the last one. Held at 0, the push is the plan's last, and the run halts.
+  await button(page, 'remain, output 1').click();
+  await button(page, 'remain, output 1').click();
+  await expect(margin(page)).toHaveText('Both are home. remain was wired for 7 boards, and 6 were stored.');
+  await expect(page.locator('#stage').getByText('2 / 2 on target')).toBeVisible();
+  await expect(cells(page, 'crates')).toHaveText(['3', '21']);
 });

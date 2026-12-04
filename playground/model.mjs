@@ -6,7 +6,7 @@ import { examples } from './examples/machines.mjs';
 // A page is one trail of places. The playground's ends with three networks from Neurons by Hand, and the last of those,
 // Sokoban, goes on in a notebook of its own. The page says which trail it is with data-trail on its root element.
 const trail = document.documentElement.dataset.trail ?? 'playground';
-export const order = { playground: ['one', 'chase', 'relax', 'cycle', 'invalid', 'custom', 'colors', 'roads', 'crates'], sokoban: ['turn', 'pair', 'three', 'order', 'field', 'eight', 'scatter'] }[trail];
+export const order = { playground: ['one', 'chase', 'relax', 'cycle', 'invalid', 'custom', 'colors', 'roads', 'crates'], sokoban: ['turn', 'pair', 'three', 'order', 'field', 'eight', 'scatter', 'wrong'] }[trail];
 
 // The tutorial's chapters are the three things to look at, in the order a tick happens.
 export const chapters = { read: 'Read the old state', inspect: 'Inspect the activation', compare: 'Compare what changed' };
@@ -631,6 +631,7 @@ function sokobanRooms() {
     field: fieldRoom(rooms.field),
     eight: eightRoom(rooms.eight),
     scatter: scatterRoom(rooms.scatter),
+    wrong: wrongRoom(rooms.wrong),
   };
 }
 
@@ -843,6 +844,41 @@ function scatterRoom(lab) {
       say: 'Your turn. Leave exactly one crate short of home.',
       met: view => Boolean(view.clamp) && view.status === 'halt' && homeIn(lab, view.final) === 7,
       done: `Seven are home and one is not. All ${lab.boards} boards are still in memory; no gate can tell.`,
+    },
+  };
+}
+
+/** The second room with one gate wired wrong. The tutorial only shows where the run ends; finding the gate is the reader's task. */
+function wrongRoom(lab) {
+  const run = inspect(lab.machine, lab.initial, { limit: lab.limit });
+  const last = run.ticks.length;
+  return {
+    ...storedRoom(lab, 'a fault'),
+    frames: [
+      {
+        say: `The second room again: two crates, ${lab.boards} boards. This time one gate is wired wrong.`,
+        tick: 0,
+        focus: ['middle', 'band'],
+        chapter: 'read',
+        ask: { enable: [`tick-${last}`], prompt: `press ${last} on the band` },
+      },
+      {
+        say: `Tick ${last} failed, and a failed tick is thrown away whole. Its push never happened: a crate is one square short.`,
+        tick: last,
+        focus: ['middle', 'band'],
+        chapter: 'inspect',
+      },
+      {
+        say: 'Its gates still ran, and they are on the ring. One of them let through a number it should have stopped.',
+        tick: last,
+        focus: ['ring'],
+        chapter: 'inspect',
+      },
+    ],
+    goal: {
+      say: 'Your turn. Hold the gate at fault, so both crates come home.',
+      met: view => Boolean(view.clamp) && view.status === 'halt' && homeIn(lab, view.final) === lab.targets.length,
+      done: `Both are home. remain was wired for ${lab.boards + 1} boards, and ${lab.boards} were stored.`,
     },
   };
 }

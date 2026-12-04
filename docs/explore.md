@@ -42,7 +42,7 @@ These are small machines after those labs, not ports of them. The path lab's own
 
 ## The Sokoban notebook
 
-The Sokoban place leads to [a notebook of its own](https://sadasant.github.io/ReLU-Trace/sokoban.html), with its own map of seven rooms. Each adds one thing: a crate that has to turn, two crates, three, a room where the order matters, a room that makes its own field, and then eight crates, twice.
+The Sokoban place leads to [a notebook of its own](https://sadasant.github.io/ReLU-Trace/sokoban.html), with its own map of eight rooms. Each adds one thing: a crate that has to turn, two crates, three, a room where the order matters, a room that makes its own field, eight crates, twice, and last a room with a fault to find.
 
 The plan is not found by gates. It is worked out before play, in ordinary code, and stored as **boards**: one for each push, each with the field of distances to the spot behind that push. The gates only decode it. `walk` is the instruction from the playground. `push` reads its board for which crate and which way, moves the crate, and turns to the next board.
 
@@ -56,6 +56,8 @@ The plan is not found by gates. It is worked out before play, in ordinary code, 
 **The field by gates** is the one room that stores no field. Squares side by side are roads of length 1, and the machine relaxes the distances with the `saved` and `improves` gates of the path network, one road per tick, until a pass improves nothing. Hold `go` at the end of the first pass, tick 17, and it walks on an unfinished field and fails. Hold it at the end of the second, tick 34, and the run is 17 ticks shorter: the third pass was only there to find out that nothing was left to improve.
 
 **Eight crates** and **eight, scattered** add nothing but length: 8 boards and 40 ticks, then 26 boards and 134. With that many crates the room keeps only the player's number and those of the squares closer, which are all a walk can choose from.
+
+**A fault** is the second room again, with a fault built in. Its tutorial shows where the run ends and does not name the gate. The run fails on tick 22, its last push, and a failed tick commits nothing, so a crate stays one square short of its ring. The gates of that tick are still on the ring: `follow` is 274, past the last address, 251; `more` is 1 on the last board; and `remain`, which counts the boards left, is 1 where it should be 0. It was wired for seven boards, and six are stored. Hold `remain` or `more` on tick 22 and both crates come home.
 
 ## The same thing in code
 

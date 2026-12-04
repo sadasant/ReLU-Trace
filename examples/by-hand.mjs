@@ -306,8 +306,11 @@ function plan({ player, crates: start, targets }) {
   return pushes;
 }
 
-/** A room and its stored plan as a machine. The player's register is an address: a square on one of the boards. */
-function stored({ player, crates: start, targets, ...rest }) {
+/**
+ * A room and its stored plan as a machine. The player's register is an address: a square on one of the boards.
+ * `miscount` is for a room built to go wrong: its push gates are wired for that many boards more than were stored.
+ */
+function stored({ player, crates: start, targets, miscount = 0, ...rest }) {
   const pushes = plan({ player, crates: start, targets });
   const count = pushes.length;
   const cells = count * squares;
@@ -333,7 +336,7 @@ function stored({ player, crates: start, targets, ...rest }) {
       ],
       gates: [
         relu('lift', 0, { old: 1, north: -room.columns, east: 1, south: room.columns, west: -1 }),
-        relu('remain', count - 1, { board: -1 }),
+        relu('remain', count - 1 + miscount, { board: -1 }),
         relu('spare', -1, { remain: 1 }),
         relu('more', 0, { remain: 1, spare: -1 }),
         relu('turn', 0, { board: 1, more: 1 }),
@@ -374,4 +377,7 @@ export const further = () => ({
   // room is best drawn as a funnel: only the squares closer than the player keep their number.
   eight: stored({ name: 'Eight crates', draw: 'funnel', player: 24, crates: [9, 11, 15, 19, 22, 26, 30, 32], targets: [2, 4, 14, 20, 21, 27, 37, 39] }),
   scatter: stored({ name: 'Eight, scattered', draw: 'funnel', player: 38, crates: [8, 10, 12, 16, 18, 22, 24, 26], targets: [0, 3, 6, 35, 41, 28, 34, 21] }),
+  // The second room again, with its push gates wired for one board more than the plan has. Its last push asks for a
+  // board that was never stored, and is thrown away.
+  wrong: stored({ name: 'A fault', player: 12, crates: [17, 25], targets: [3, 21], miscount: 1 }),
 });

@@ -16,6 +16,7 @@ The package is unchanged.
   - **order matters**: two crates on a wall, where the plan has to pass the near ring by so that the other crate can have it.
   - **the field by gates**: a small room that stores no field. The machine relaxes one with the gates of the path network, pass by pass, and only then walks and pushes.
   - **eight crates**, one push each, and **eight, scattered**, a plan of 26 boards played by the same two instructions.
+- An eighth room in the Sokoban notebook, **a fault**: the second room with one gate wired wrong. Its run fails on the last push and leaves a crate one square short. The tutorial shows where the run ends and does not name the gate; the task is to find it and hold it, so that both crates come home.
 - A room with crates that wait is drawn for one push at a time: the crate this board pushes is in ink, with an arrow where it goes, the others are in pencil, and only the walk of this push is kept. From eight crates on, only the player's square and the squares closer keep their number. The band of ticks is cut into boards, or into passes, and the one being played is inked.
 - Tests for the new machines, which replay every stored push as a legal Sokoban move, and browser tests for the new places and for the walk from one notebook to the other.
 
