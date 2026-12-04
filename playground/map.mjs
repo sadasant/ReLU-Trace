@@ -37,6 +37,8 @@ const glyphs = {
   field: 'M-7 7a1.3 1.3 0 1 0 .1 0M0 7a1.3 1.3 0 1 0 .1 0M-7 0a1.3 1.3 0 1 0 .1 0M-1.5 -1.5H1.5V1.5H-1.5ZM6 6.2L8 8.2M8 6.2L6 8.2M6 -.8L8 1.2M8 -.8L6 1.2M-8 -7.8L-6 -5.8M-6 -7.8L-8 -5.8M-1 -7.8L1 -5.8M1 -7.8L-1 -5.8M6 -7.8L8 -5.8M8 -7.8L6 -5.8',
   eight: 'M-2 -9H2V-5H-2ZM4.5 -6.5H8.5V-2.5H4.5ZM5 2.5H9V6.5H5ZM-2 5H2V9H-2ZM-9 2.5H-5V6.5H-9ZM-8.5 -6.5H-4.5V-2.5H-8.5Z',
   scatter: 'M-8 -8H-4V-4H-8ZM1 -9H5V-5H1ZM5 -2H9V2H5ZM-3 -2H1V2H-3ZM-9 3H-5V7H-9ZM2 5H6V9H2Z',
+  // A crate one square short of its ring, and the push that did not happen.
+  wrong: 'M1 -3.5H8V3.5H1ZM-6 -3a3 3 0 1 0 .1 0M-2.5 -8.5L2.5 -5.5M2.5 -8.5L-2.5 -5.5',
 };
 const narrow = matchMedia('(max-width: 600px)');
 // The page is 960px wide from here on: see .shell in style.css.

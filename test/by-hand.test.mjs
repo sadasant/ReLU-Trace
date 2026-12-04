@@ -62,12 +62,14 @@ test('one crate: every step is to a square beside the player, and the crate is p
 
 test('the Sokoban notebook: each stored plan replays as legal moves that bring every crate home', () => {
   const rooms = further();
-  assert.deepEqual(Object.keys(rooms), ['turn', 'pair', 'three', 'order', 'field', 'eight', 'scatter']);
+  assert.deepEqual(Object.keys(rooms), ['turn', 'pair', 'three', 'order', 'field', 'eight', 'scatter', 'wrong']);
   // Every room but the one that makes its own field plays a stored plan. The page and the guides say how long each plan is.
-  const stored = Object.fromEntries(Object.entries(rooms).filter(([, lab]) => lab.boards).map(([name, lab]) => [name, lab.boards]));
+  // The last room is built to go wrong, and has a test of its own.
+  const sound = Object.entries(rooms).filter(([name, lab]) => lab.boards && name !== 'wrong');
+  const stored = Object.fromEntries(sound.map(([name, lab]) => [name, lab.boards]));
   assert.deepEqual(stored, { turn: 4, pair: 6, three: 7, order: 5, eight: 8, scatter: 26 });
   assert.deepEqual(['eight', 'scatter'].map(name => inspect(rooms[name].machine, rooms[name].initial, { limit: rooms[name].limit }).ticks.length), [40, 134]);
-  for (const [name, lab] of Object.entries(rooms).filter(([, lab]) => lab.boards)) {
+  for (const [name, lab] of sound) {
     const run = inspect(lab.machine, lab.initial, { limit: lab.limit });
     assert.equal(run.status, 'halt', name);
     assert.deepEqual(end(run).ram.crates.toSorted((a, b) => a - b), lab.targets.toSorted((a, b) => a - b), name);
@@ -98,6 +100,34 @@ test('the Sokoban notebook: each stored plan replays as legal moves that bring e
     // A board is stored for each push.
     assert.equal(pushes, lab.boards, name);
   }
+});
+
+test('a fault: the last push asks for a board that was never stored, and only a hold on that push brings both crates home', () => {
+  const { pair, wrong } = further();
+  const [good, run] = [pair, wrong].map(lab => inspect(lab.machine, lab.initial, { limit: lab.limit }));
+  // The same room and the same six boards. Until the last push, a run of one cannot be told from a run of the other.
+  assert.equal(wrong.boards, 6);
+  assert.equal(run.ticks.length, 22);
+  assert.deepEqual(run.stateAfter(21), good.stateAfter(21));
+  const last = run.ticks[21];
+  assert.deepEqual([run.status, last.instruction, last.outcome, last.code], ['invalid', 'push', 'invalid', 'OUT_OF_RANGE']);
+  // Board 6 of 6 has none after it. `remain` says one is left, so `more` is 1, and `follow` sends the player a board too far:
+  // square 22 of a seventh board, 22 + 6 × 42, when the last address is 6 × 42 − 1.
+  const outputs = tick => Object.fromEntries(tick.gates.map(gate => [gate.id, gate.output]));
+  assert.deepEqual(outputs(good.ticks[21]), { lift: 21, remain: 0, spare: 0, more: 0, turn: 5, follow: 232 });
+  assert.deepEqual(outputs(last), { lift: 21, remain: 1, spare: 0, more: 1, turn: 6, follow: 274 });
+  // The failed tick wrote nothing: the second crate is one square short of its ring.
+  assert.deepEqual(end(run).ram.crates, [3, 22]);
+  assert.deepEqual(wrong.targets, [3, 21]);
+
+  // Of every gate on every tick, held alone, two end the run with both crates home: the gate wired wrong and the one it feeds.
+  const cures = run.ticks.flatMap(tick =>
+    tick.gates.flatMap(gate => {
+      const held = inspect(wrong.machine, wrong.initial, { limit: wrong.limit, clamp: { tick: tick.tick, instruction: tick.instruction, signal: gate.id } });
+      return held.status === 'halt' && end(held).ram.crates.join() === wrong.targets.join() ? [`${tick.tick} ${gate.id}`] : [];
+    }),
+  );
+  assert.deepEqual(cures, ['22 remain', '22 more']);
 });
 
 test('order matters: the upper crate passes the near ring by, so that the lower crate can have it', () => {

@@ -91,7 +91,7 @@ The playground and the code use different words for one thing. To **hold** a gat
 
 Give the runtime a machine definition and a starting snapshot. `inspect` opens its own session and does not attach to a live app. This is for small, designed circuits with bounded integer state, not for training models, importing checkpoints, proving all executions correct, or replacing a tensor runtime.
 
-Two views are built on these exports alone. The playground is one: [`playground/model.mjs`](playground/model.mjs) calls `inspect`, and [`playground/circle.mjs`](playground/circle.mjs) and [`playground/hinge.mjs`](playground/hinge.mjs) draw the result as SVG. [`examples/inspector-panel.mjs`](examples/inspector-panel.mjs) is the other: a Trusted-Types-safe, themeable Shadow DOM panel in one file that you copy. Versions before 0.2.0 shipped it as `relu-trace/browser`.
+Two views are built on these exports alone. The playground is one: [`playground/model.mjs`](playground/model.mjs) calls `inspect`, and [`playground/circle.mjs`](playground/circle.mjs) and [`playground/hinge.mjs`](playground/hinge.mjs) draw the result as SVG. [`playground/labs.mjs`](playground/labs.mjs) draws the middle of the circle for the networks in [`examples/by-hand.mjs`](examples/by-hand.mjs): a ball, a map of roads, a room of crates. [`examples/inspector-panel.mjs`](examples/inspector-panel.mjs) is the other: a Trusted-Types-safe, themeable Shadow DOM panel in one file that you copy. Versions before 0.2.0 shipped it as `relu-trace/browser`.
 
 ## Supported and checked
 
