@@ -25,6 +25,13 @@ try {
   run([join(repo, 'node_modules/typescript/lib/tsc.js'), '--strict', '--target', 'es2022', '--module', 'nodenext', ...files]);
   run(['--test', 'check.js']);
 
+  // Replay the four recorded website decisions without fetching the website in CI.
+  const replay = /```js\n(\/\/ replay\.mjs\n[\s\S]*?)\n```[\s\S]*?```text\n([\s\S]*?)\n```/.exec(guide);
+  if (!replay) throw new Error('Expected replay.mjs and its output in the Integrate guide');
+  writeFileSync(join(consumer, 'replay.mjs'), replay[1]);
+  const replayed = execFileSync(process.execPath, ['replay.mjs', 'node_modules/relu-trace/docs/chooser-decisions.json'], { cwd: consumer, encoding: 'utf8' }).trimEnd();
+  if (replayed !== replay[2]) throw new Error(`Expected chooser replay:\n${replay[2]}\nIt printed:\n${replayed}`);
+
   // The README's example prints what the README says it prints.
   const readme = readFileSync(join(repo, 'README.md'), 'utf8');
   const example = /```js\n([\s\S]*?)\n```\n\n```text\n([\s\S]*?)\n```/.exec(readme);

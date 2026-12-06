@@ -87,3 +87,82 @@ console.log(held.firstDifference, held.status);
 The gate computed 3 and the machine was given 0: `held.ticks[0].gates[0]` has `activation: 3` and `output: 0`. The tick still committed and the machine still halted, because `next` is `null` whatever the gate lets through. A clamp changes one gate's output on one tick. What the instruction does with that output is unchanged.
 
 </details>
+
+## Check a passage choice against the function that made it
+
+The [Librarian](https://sadas.at/) picked passage 31 for two questions containing `WSP`: one about a parcel label, the other about an essay. Without `WSP`, the label went to passage 108 and the essay to passage 30. Passage 31 lost 8,300 points **in both questions**. Discounting those letters would lose the defining passage even for the reader who wanted it.
+
+Only passage 31 has a weight for `wsp`, so removing it cannot change which rival is strongest. Keep those two passages. For each, sum the weights from the chooser's word table for the other counted stems: `someone, wrote, return, label, mean` for the label; `initial, stand, passage, chang, activ` for the essay. Each row below is `[passage number, points from other words, points from wsp]`, earlier passage first (it wins ties).
+
+The replay doesn't stem the question, search all 144 passages, decide whether to open the archive, or generate a reply. The reference is the JavaScript chooser's **passage number**, not a score computed by the replay.
+
+Save this as `replay.mjs` next to your installation of `relu-trace`:
+
+```js
+// replay.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { compareTick, defineMachine, greaterThan, inspect, relu } from 'relu-trace';
+
+const read = file => JSON.parse(readFileSync(file, 'utf8'));
+let passageFor;
+if (process.argv[2]) {
+  const recorded = read(process.argv[2]); // Real chooser returns, keyed by its exact input.
+  passageFor = message => recorded[message];
+} else {
+  const { choose } = await import('./chooser.mjs');
+  const table = read(new URL('./chooser.json', import.meta.url));
+  passageFor = message => choose(table, message).passage;
+}
+
+const cases = [
+  ['Someone wrote WSP on a return label. What does it mean there?', [[31, 4931, 8300], [108, 7082, 0]]],
+  ['What do the initials WSP stand for in the passage about changing activations?', [[30, 9308, 0], [31, 5599, 8300]]],
+];
+for (const [message, finalists] of cases) {
+  const [early, late] = finalists.map(([id]) => id);
+  const machine = defineMachine({ passage: { min: -1, max: 143 } }, {}, {
+    score: {
+      gates: [
+        relu('wsp', 1, {}),
+        ...finalists.map(([id, rest, wsp]) => relu(`p${id}`, rest, { wsp })),
+        ...greaterThan('laterWins', `p${late}`, `p${early}`),
+        relu('winner', early, { laterWins: late - early }),
+      ],
+      set: { passage: 'winner' }, next: null,
+    },
+  }, 'score');
+  const initial = { instruction: 'score', registers: { passage: -1 }, ram: {} };
+  const held = inspect(machine, initial, { limit: 1, clamp: { tick: 1, instruction: 'score', signal: 'wsp' } });
+
+  for (const [run, text] of [[held.original, message], [held, message.replace('WSP', '')]]) {
+    const value = passageFor(text);
+    assert.ok(Number.isInteger(value), `No chooser passage for: ${text}`);
+    const tick = run.ticks[0];
+    const diff = compareTick({ next: null, writes: [], changes: { passage: { before: -1, value } } }, tick);
+    if (diff) throw new Error(`${text}\ntick ${tick.tick}, ${diff.field}: expected ${diff.expected}, got ${diff.actual}`);
+    assert.equal(run.status, 'halt');
+    const score = tick.gates.find(gate => gate.id === 'p31').output;
+    console.log(`passage ${run.stateAfter(1).registers.passage}; passage 31 scored ${score}`);
+  }
+}
+```
+
+Run it with the two files the website serves. A `reference` given to `inspect` with a clamp is used for both runs. Here we need two answers: `compareTick` checks `held.original` against `choose` for the original question, and `held` against `choose` for the question **without** `WSP`. `held.firstDifference` tells you what the clamp changed, not whether either answer was right.
+
+```sh
+curl -fsSL https://sadas.at/chat/chooser.js -o chooser.mjs
+curl -fsSL https://sadas.at/chat/model/chooser.json -o chooser.json
+node replay.mjs
+```
+
+To repeat the recorded experiment offline, save [the four chooser returns](chooser-decisions.json) beside the script and run `node replay.mjs chooser-decisions.json`. These are from `docs/chat/chooser.js` and `docs/chat/model/chooser.json` at `sadasant/website` revision `8ea868f49024e73c2f6ed1ea7131a8f9de2d2337`; the live site can change. In order, you should see:
+
+```text
+passage 31; passage 31 scored 13231
+passage 108; passage 31 scored 4931
+passage 31; passage 31 scored 13899
+passage 30; passage 31 scored 5599
+```
+
+**Try a mistaken replay.** Change ``relu(`p${id}`, rest, { wsp })`` to ``relu(`p${id}`, rest + wsp, {})``: the word's weight is now always on. The ordinary label still agrees. Run the same check again: the first disagreement should be `tick 1, Register passage: expected 108, got 31` on the label without `WSP`.
