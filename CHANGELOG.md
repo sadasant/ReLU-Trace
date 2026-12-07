@@ -7,6 +7,7 @@ All notable changes to `relu-trace` are documented in this file.
 The package is unchanged.
 
 ### Added
+- The Integrate guide checks a replay against the real function it stands for: the passage choice from the [Librarian](https://sadas.at/), with the word `WSP` held. The run without the hold is checked against the chooser on the original question, and the run with it against the chooser on the question without `WSP`, not against the original answer. The guide names what the replay leaves out and ends on a mistaken replay that only the held run catches. Its four recorded chooser decisions ship as `docs/chooser-decisions.json`, and the package check runs the replay and the mistake against them.
 - Three networks from [Neurons by Hand](https://sadasant.github.io/neurons-by-hand/) in the playground, set apart on the map under that name and drawn as pages, not loops: **colors**, **paths** and **Sokoban**. Each is a machine in [`examples/by-hand.mjs`](examples/by-hand.mjs), is drawn in the same circle, and has a tutorial and a task the page checks.
   - colors is the color lab's three neurons. Holding the lit gate removes the answer on one ball and changes it on another.
   - paths is the path lab's map, relaxed one road per tick. A refused offer is made again on the next pass.

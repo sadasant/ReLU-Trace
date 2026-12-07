@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +24,21 @@ try {
   for (const [i, filename] of files.entries()) writeFileSync(join(consumer, filename), snippets[i]);
   run([join(repo, 'node_modules/typescript/lib/tsc.js'), '--strict', '--target', 'es2022', '--module', 'nodenext', ...files]);
   run(['--test', 'check.js']);
+
+  // Replay the four recorded website decisions without fetching the website in CI.
+  const replay = /```js\n(\/\/ replay\.mjs\n[\s\S]*?)\n```[\s\S]*?```text\n([\s\S]*?)\n```/.exec(guide);
+  if (!replay) throw new Error('Expected replay.mjs and its output in the Integrate guide');
+  writeFileSync(join(consumer, 'replay.mjs'), replay[1]);
+  const replayed = execFileSync(process.execPath, ['replay.mjs', 'node_modules/relu-trace/docs/chooser-decisions.json'], { cwd: consumer, encoding: 'utf8' }).trimEnd();
+  if (replayed !== replay[2]) throw new Error(`Expected chooser replay:\n${replay[2]}\nIt printed:\n${replayed}`);
+  // The guide's mistaken replay fails with the disagreement the guide names.
+  const mistake = /Change ``(.+?)`` to ``(.+?)``[\s\S]*?first disagreement: `(.+?)`/.exec(guide);
+  if (!mistake || !replay[1].includes(mistake[1])) throw new Error('Expected the mistaken replay to change a line of replay.mjs');
+  writeFileSync(join(consumer, 'mistake.mjs'), replay[1].replace(mistake[1], mistake[2]));
+  const mistaken = spawnSync(process.execPath, ['mistake.mjs', 'node_modules/relu-trace/docs/chooser-decisions.json'], { cwd: consumer, encoding: 'utf8' });
+  if (mistaken.status === 0 || !mistaken.stderr.includes(mistake[3])) {
+    throw new Error(`Expected the mistaken replay to fail with ${mistake[3]}. It exited ${mistaken.status}:\n${mistaken.stderr}`);
+  }
 
   // The README's example prints what the README says it prints.
   const readme = readFileSync(join(repo, 'README.md'), 'utf8');
