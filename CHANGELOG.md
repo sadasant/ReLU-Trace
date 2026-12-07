@@ -2,9 +2,9 @@
 
 All notable changes to `relu-trace` are documented in this file.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-07
 
-The package is unchanged.
+The runtime and its API are unchanged from 0.2.0. The package adds the Integrate guide's check of a held replay against the real function, with the recorded decisions it runs on. Everything else here is the playground.
 
 ### Added
 - The Integrate guide checks a replay against the real function it stands for: the passage choice from the [Librarian](https://sadas.at/), with the word `WSP` held. The run without the hold is checked against the chooser on the original question, and the run with it against the chooser on the question without `WSP`, not against the original answer. The guide names what the replay leaves out and ends on a mistaken replay that only the held run catches. Its four recorded chooser decisions ship as `docs/chooser-decisions.json`, and the package check runs the replay and the mistake against them.
