@@ -1,6 +1,6 @@
 {
   "name": "relu-trace",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A browser debugger for hand-built ReLU state machines",
   "license": "MIT",
   "author": "Daniel Rodríguez",
