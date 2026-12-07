@@ -94,7 +94,7 @@ The [Librarian](https://sadas.at/) picked passage 31 for two questions containin
 
 Only passage 31 has a weight for `wsp`, so removing it cannot change which rival is strongest. Keep those two passages. For each, sum the weights from the chooser's word table for the other counted stems: `someone, wrote, return, label, mean` for the label; `initial, stand, passage, chang, activ` for the essay. Each row below is `[passage number, points from other words, points from wsp]`, earlier passage first (it wins ties).
 
-The replay doesn't stem the question, search all 144 passages, decide whether to open the archive, or generate a reply. The reference is the JavaScript chooser's **passage number**, not a score computed by the replay.
+The replay doesn't stem the question, search all 144 passages, decide whether to open the archive, or generate a reply. Nor does it have the chooser's fallback: when no passage reaches 5,000 points, `choose` answers with a home passage instead. Holding `wsp` drops passage 31 to 4,931, so the replay only stands for these questions because the rivals keep 7,082 and 9,308. The reference is the JavaScript chooser's **passage number**, not a score computed by the replay, so if a rival had fallen under 5,000 too, the check below would fail rather than agree by accident.
 
 Save this as `replay.mjs` next to your installation of `relu-trace`:
 
@@ -156,7 +156,7 @@ curl -fsSL https://sadas.at/chat/model/chooser.json -o chooser.json
 node replay.mjs
 ```
 
-To repeat the recorded experiment offline, save [the four chooser returns](chooser-decisions.json) beside the script and run `node replay.mjs chooser-decisions.json`. These are from `docs/chat/chooser.js` and `docs/chat/model/chooser.json` at `sadasant/website` revision `8ea868f49024e73c2f6ed1ea7131a8f9de2d2337`; the live site can change. In order, you should see:
+To repeat the recorded experiment offline, run `node replay.mjs node_modules/relu-trace/docs/chooser-decisions.json`. The package ships [the four chooser returns](chooser-decisions.json), recorded from `docs/chat/chooser.js` and `docs/chat/model/chooser.json` at `sadasant/website` revision `8ea868f49024e73c2f6ed1ea7131a8f9de2d2337`; the live site can change. In order, you should see:
 
 ```text
 passage 31; passage 31 scored 13231
@@ -165,4 +165,11 @@ passage 31; passage 31 scored 13899
 passage 30; passage 31 scored 5599
 ```
 
-**Try a mistaken replay.** Change ``relu(`p${id}`, rest, { wsp })`` to ``relu(`p${id}`, rest + wsp, {})``: the word's weight is now always on. The ordinary label still agrees. Run the same check again: the first disagreement should be `tick 1, Register passage: expected 108, got 31` on the label without `WSP`.
+**Try a mistaken replay.** Change ``relu(`p${id}`, rest, { wsp })`` to ``relu(`p${id}`, rest + wsp, {})``: the word's weight is now always on, so holding `wsp` changes nothing. Before you run it, predict which of the four checks fails first.
+
+<details>
+<summary>What it prints</summary>
+
+The ordinary label still agrees, so `passage 31; passage 31 scored 13231` is printed. Then the script exits with the label without `WSP` and its first disagreement: `tick 1, Register passage: expected 108, got 31`. Checked only against the original question, this replay would have passed.
+
+</details>

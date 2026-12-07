@@ -72,7 +72,7 @@ The playground and the code use different words for one thing. To **hold** a gat
 ## Guides
 
 - [Explore](docs/explore.md): the pointer chase in the playground with the tutorial closed, one press at a time, then three networks from [Neurons by Hand](https://sadasant.github.io/neurons-by-hand/) and a notebook of Sokoban rooms.
-- [Integrate](docs/integrate.md): build a machine or map an existing graph, read a whole run as data, and run a Node assertion over the same machine.
+- [Integrate](docs/integrate.md): build a machine or map an existing graph, read a whole run as data, run a Node assertion over the same machine, and check a replay with a gate held against the real function it stands for.
 - [Draw your own](docs/draw.md): a circle of ticks and gates from `inspect`, in about 45 lines.
 - [Copy the panel](docs/panel.md): a ready-made inspector in one file.
 - [Machine format and tick semantics](docs/machine-v1.md): the contract shared by the builder, the runtime and `inspect`.
@@ -95,6 +95,6 @@ Two views are built on these exports alone. The playground is one: [`playground/
 
 ## Supported and checked
 
-CI runs linting, TypeScript checks, `npm audit`, the headless API test suite, and an installation of the packed package on Node 22, 24, and 26. Against that installed package it runs the code in this README and compares what it prints, compiles the Integrate guide's snippets, and draws the Draw guide's circle. It exercises the playground (its tutorial and the tasks that end it, the controls in the drawing, custom JSON loading, and that the page fits one screen at every step), the example panel, and the installed package in Chromium, Firefox, and WebKit, including exact trace parity for the examples. WebKit in CI is not a test on an Apple device. Run `npm run test:package` to verify the tarball, or see the [contributor guide](docs/contribute.md) for browser setup.
+CI runs linting, TypeScript checks, `npm audit`, the headless API test suite, and an installation of the packed package on Node 22, 24, and 26. Against that installed package it runs the code in this README and compares what it prints, compiles the Integrate guide's snippets, replays its passage choice against four recorded chooser decisions (and checks that its mistaken replay fails where the guide says), and draws the Draw guide's circle. It exercises the playground (its tutorial and the tasks that end it, the controls in the drawing, custom JSON loading, and that the page fits one screen at every step), the example panel, and the installed package in Chromium, Firefox, and WebKit, including exact trace parity for the examples. WebKit in CI is not a test on an Apple device. Run `npm run test:package` to verify the tarball, or see the [contributor guide](docs/contribute.md) for browser setup.
 
 **Release & license:** MIT licensed ([`LICENSE`](LICENSE)). Tagged `v*.*.*` releases publish to npm with provenance via [`.github/workflows/release.yml`](.github/workflows/release.yml); locally, run `npm pack` to install a tarball directly.
